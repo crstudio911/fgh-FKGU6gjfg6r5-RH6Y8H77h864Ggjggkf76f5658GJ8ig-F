@@ -35,7 +35,7 @@
     'admin.centersSave': ['centers', 'content', 'students'], 'admin.uploadDone': ['media', 'content', 'assess'], 'admin.fileDelete': ['media', 'content', 'assess'],
     'admin.codesCreate': ['codes'], 'admin.codeToggle': ['codes'], 'admin.eventsClear': ['events'], 'admin.unblock': ['blocks'],
     'admin.settingsSave': ['settings', 'overview'], 'admin.staffSave': ['staff', 'overview'], 'admin.staffDelete': ['staff', 'overview'], 'admin.auditClear': ['overview'],
-    'admin.run': ['health', 'overview', 'students', 'events', 'blocks'], 'admin.assessSave': ['assess', 'content', 'media'], 'admin.assessDelete': ['assess', 'content', 'media'], 'admin.resultReset': ['results', 'assess']
+    'admin.run': ['health', 'overview', 'students', 'events', 'blocks'], 'admin.assessSave': ['assess', 'content', 'media'], 'admin.assessDelete': ['assess', 'content', 'media']
   };
   function drop(...prefixes) { for (const k of [...store.keys()]) if (prefixes.some(p => k === p || k.startsWith(p + ':'))) { store.delete(k); stamps.delete(k); } }
   function put(key, r) { if (r && r.ok) { store.set(key, r); stamps.set(key, Date.now()); } return r; }
@@ -176,12 +176,15 @@
     const status = select([['', 'كل الحالات'], ['wait', 'تحت المراجعة'], ['done', 'مفعّل'], ['reject', 'مرفوض'], ['ban', 'موقوف']], sq.status);
     const form = h('form', { class: 'toolbar', role: 'search', onsubmit: e => { e.preventDefault(); sq.q = q.value.trim(); sq.status = status.value; sq.offset = 0; loading(); students(); } }, field('بحث', q), field('الحالة', status), h('button', { class: 'btn primary', type: 'submit' }, icon('search'), 'بحث'));
     const msg = note('success');
+    if (sq.notice) { waNotice(msg, sq.notice.s, sq.notice.kind, []); sq.notice = null; }
     const rows = r.students.map(s => {
       const actions = h('div', { class: 'actions' });
       if (can('students.approve') && s.status === 'wait') actions.append(h('button', { class: 'btn primary small', type: 'button', onclick: async e => {
         busy(e.currentTarget, true);
+        const btn = e.currentTarget;
         const x = await call('admin.studentSave', { id: s.id, name: s.name, studentPhone: s.studentPhone, parentPhone: s.parentPhone, email: s.email, grade: s.grade, status: 'done' });
-        if (!x.ok) { busy(e.currentTarget, false); alert(msg, message(x.code)); return; }
+        if (!x.ok) { busy(btn, false); alert(msg, message(x.code)); return; }
+        sq.notice = { s: { ...s, status: 'done' }, kind: 'done' };
         students();
       } }, icon('check'), 'تفعيل'));
       if (can('students.approve') && s.status === 'wait') actions.append(h('button', { class: 'btn outline small', type: 'button', onclick: () => studentDialog(s, r.grades, r.reasons, 'reject', r.centers) }, icon('x'), 'رفض'));
@@ -191,10 +194,27 @@
     });
     setView(card('الطلاب', `${r.total} نتيجة`, null, form, msg, grid(['الاسم', 'رقم الطالب', 'المرحلة', 'الحالة', 'التسجيل', ''], rows, 'مفيش طلاب مطابقين.'), pager(r.total, r.offset, 50, o => { sq.offset = o; loading(); students(); })));
   }
+  function waLink(s, kind, reasons) {
+    const site = (window.PANEL_CONFIG.site || '').replace(/\/$/, '') + '/login/login.html';
+    const first = String(s.name || '').trim().split(' ')[0] || '';
+    const lines = kind === 'done'
+      ? ['أهلًا يا ' + first + '،', 'تم تفعيل حسابك على منصة Smart Chemistry مع مستر إسلام.', 'تقدر تسجّل دخولك دلوقتي برقم موبايلك ' + s.studentPhone + ' وكلمة المرور اللي عملتها وقت التسجيل:', site, '', 'بالتوفيق،', 'فريق Smart Chemistry']
+      : ['أهلًا يا ' + first + '،', 'راجعنا بيانات حسابك على منصة Smart Chemistry، ومحتاجين تعدّل شوية حاجات قبل ما نفعّل الحساب:', ...reasons.map(x => '- ' + x), '', 'سجّل دخول تاني بحسابك من الرابط ده وعدّل بياناتك، وهنراجعها تاني في أسرع وقت:', site, '', 'فريق Smart Chemistry'];
+    return 'https://wa.me/20' + String(s.studentPhone).slice(1) + '?text=' + encodeURIComponent(lines.join('\n'));
+  }
+  function waButton(s, kind, reasons = []) {
+    return h('a', { class: 'btn small wa-btn', href: waLink(s, kind, reasons), target: '_blank', rel: 'noopener noreferrer' }, icon('whatsapp'), kind === 'done' ? 'إرسال رسالة الموافقة عبر واتساب' : 'إرسال سبب الرفض عبر واتساب');
+  }
+  function waNotice(box, s, kind, reasons) {
+    box.replaceChildren(h('span', { text: kind === 'done' ? 'تم تفعيل حساب ' + s.name + '. ابعتله رسالة الموافقة:' : 'تم رفض حساب ' + s.name + '. ابعتله الأسباب:' }), waButton(s, kind, reasons));
+    box.dataset.type = 'success';
+    box.hidden = false;
+  }
   function rejectSummary(rj) { if (!rj) return ''; return (rj.list || []).map(x => x.label).concat(rj.note ? [rj.note] : []).join(' · '); }
   function studentDialog(s, grades, reasons, preset, centers = []) {
     const box = note();
-    const photo = /^https:\/\/i\.ibb\.co\//.test(s.photo) ? h('img', { src: s.photo, alt: 'صورة ' + s.name, width: 72, height: 72, class: 'avatar' }) : null;
+    const src = typeof s.photoUrl === 'string' && /^https:\/\//.test(s.photoUrl) ? s.photoUrl : /^https:\/\/i\.ibb\.co\//.test(s.photo) ? s.photo : '';
+    const photo = src ? h('img', { src, alt: 'صورة ' + s.name, width: 72, height: 72, class: 'avatar', onerror: e => { e.target.replaceWith(h('p', { class: 'alert', 'data-type': 'warn', text: 'صورة الطالب مش متاحة. اطلب منه يرفع صورة جديدة من «تصحيح البيانات».' })); } }) : null;
     const where = s.mode === 'center' ? 'سنتر · ' + (s.centerName || '—') + (s.scheduleLabel ? ' · ' + s.scheduleLabel : '') : 'أونلاين';
     const info = h('dl', { class: 'kv' }, h('dt', { text: 'الحضور' }), h('dd', { text: where }), h('dt', { text: 'النوع' }), h('dd', { text: s.gender || '—' }), h('dt', { text: 'تاريخ الميلاد' }), h('dd', { text: s.birthDate || '—', dir: 'ltr' }), h('dt', { text: 'تاريخ التسجيل' }), h('dd', { text: date(s.createdAt, true) }), h('dt', { text: 'آخر دخول' }), h('dd', { text: date(s.lastLogin, true) }));
     if (!can('students.edit') && !can('students.approve')) {
@@ -238,8 +258,11 @@
       const x = await call('admin.studentSave', { id: s.id, name: f.name.value.trim(), studentPhone: f.studentPhone.value.trim(), parentPhone: f.parentPhone.value.trim(), email: f.email.value.trim().toLowerCase(), grade: f.grade.value, status: f.status.value, reasons: codes, note: noteText, mode: f.mode.value, center: f.mode.value === 'center' ? f.center.value : '', schedule: f.mode.value === 'center' ? f.schedule.value : '' });
       busy(save, false);
       if (!x.ok) { alert(box, message(x.code)); return; }
+      const was = s.status;
       Object.assign(s, x.student);
-      alert(box, 'تم حفظ بيانات الطالب.', 'success');
+      if (f.status.value === 'done' && was !== 'done') waNotice(box, s, 'done', []);
+      else if (rejecting) waNotice(box, s, 'reject', codes.filter(c => c !== 'other').map(c => reasons[c]).filter(Boolean).concat(noteText ? [noteText] : []));
+      else alert(box, 'تم حفظ بيانات الطالب.', 'success');
       students();
     } }, icon('check'), 'حفظ');
     const nextPassword = h('input', { type: 'password', dir: 'ltr', minlength: 6, maxlength: 64, autocomplete: 'new-password' });
@@ -493,7 +516,7 @@
         h('div', { class: 'form-grid' },
           field('رقم مستر إسلام', teacher, 'رقم واحد. سيبه فاضي لو مش عايز يظهر.'),
           field('أرقام الدعم العلمي', subject, 'لأسئلة الكيمياء والمادة. لحد 5 أرقام، كل رقم في سطر.'),
-          field('أرقام دعم المنصة', support, 'لمشاكل الحساب والدخول والدفع. بتظهر كمان في «نسيت كلمة المرور». لحد 5 أرقام.', true))),
+          field('أرقام دعم المنصة', support, 'كل رقم في سطر. أول رقم هو الرقم الأساسي اللي بيظهر للطلاب الأول، واللي بعده أرقام إضافية بالترتيب. بتظهر في زرار الدعم في كل صفحات المنصة. لحد 5 أرقام.', true))),
       card('صفحة «عن المنصة» والسوشيال', 'بتظهر في صفحة «عن المنصة» وفي آخر كل صفحة.', null,
         h('div', { class: 'form-grid' }, field('نبذة عن المستر والمنصة', about, 'لحد 1500 حرف. كل فقرة في سطر.', true), ...socials.map(x => field(x.label, x.input)))));
   }

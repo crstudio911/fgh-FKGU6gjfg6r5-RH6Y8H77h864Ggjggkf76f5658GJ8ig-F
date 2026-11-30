@@ -1,5 +1,6 @@
 window.PANEL_CONFIG = Object.freeze({
-  api: 'https://smartchemistry.mahmoudmomajeed.workers.dev/api'
+  api: 'https://smartchemistry.mahmoudmomajeed.workers.dev/api',
+  site: 'https://smart-chemistry.mahmoudmomajeed.workers.dev'
 });
 const Panel = (() => {
   const KEY = 'sc-panel-token';
@@ -67,7 +68,6 @@ const Panel = (() => {
     'notices.edit': 'إشعارات الطلاب',
     'assess.edit': 'إنشاء وتعديل الواجبات والامتحانات والإجابات',
     'results.view': 'عرض الدرجات',
-    'results.manage': 'إعادة فتح الامتحان لطالب',
     'media.upload': 'رفع الفيديوهات والملفات',
     'media.delete': 'حذف الملفات المرفوعة',
     'codes.create': 'إنشاء الأكواد',

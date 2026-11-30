@@ -148,10 +148,30 @@ window.PanelContent = (() => {
     openDialog('صور ← ملف PDF', [h('p', { class: 'alert', 'data-type': 'info', text: 'الصور هتتجمع بالترتيب ده في ملف PDF واحد على جهازك، وبعد ما تشوف المعاينة وتوافق بيترفع الملف بس.' }), field('اسم الملف', name), h('div', { class: 'toolbar' }, add, count), thumbs, prev, queue, box], [up, preview, h('span', { class: 'spacer' }), h('button', { class: 'btn outline', type: 'button', onclick: () => (back ? back(null) : dlg.close()) }, back ? 'رجوع' : 'إغلاق')]);
     draw();
   }
+  const imgSrc = x => (typeof x.imageUrl === 'string' && /^https:\/\//.test(x.imageUrl) ? x.imageUrl : /^https:\/\/i\.ibb\.co\//.test(x.image || '') ? x.image : '');
+  function audienceEditor(d, label) {
+    d.centers = d.centers || []; d.schedules = d.schedules || []; d.audience = d.audience || 'all';
+    const aud = select([['all', 'أونلاين وسنتر'], ['online', 'أونلاين بس'], ['center', 'السنتر بس']], d.audience);
+    const box = h('div', { class: 'field wide audience-box', hidden: d.audience !== 'center' });
+    function draw() {
+      if (!data.centers.length) { box.replaceChildren(h('p', { class: 'muted', text: 'لسه مفيش سناتر. ضيفها من «السناتر والمواعيد».' })); return; }
+      box.replaceChildren(h('span', { class: 'label', text: 'السناتر والمواعيد' }), h('div', { class: 'center-picks' }, data.centers.map(cn => {
+        const on = d.centers.includes(cn.id);
+        const c = check(cn.name + (cn.active ? '' : ' (مقفول)'), on);
+        c.box.addEventListener('change', () => { d.centers = c.box.checked ? d.centers.concat(cn.id) : d.centers.filter(x => x !== cn.id); if (!c.box.checked) d.schedules = d.schedules.filter(x => !cn.schedules.some(y => y.id === x)); draw(); });
+        const sch = on && cn.schedules.length ? h('div', { class: 'perm-grid schedule-picks' }, cn.schedules.map(sc => { const x = check(sc.label + (sc.grade ? ' · ' + sc.grade : ''), d.schedules.includes(sc.id)); x.box.addEventListener('change', () => { d.schedules = x.box.checked ? d.schedules.concat(sc.id) : d.schedules.filter(y => y !== sc.id); }); return x.el; })) : null;
+        return h('div', { class: 'center-pick' }, c.el, sch);
+      })), h('span', { class: 'hint', text: 'سيب السناتر فاضية علشان ' + label + ' تظهر لطلاب كل السناتر. ولو اخترت سنتر، تقدر تحدد مواعيد معينة منه، ولو سيبت المواعيد فاضية هتظهر لكل مواعيده.' }));
+    }
+    aud.addEventListener('change', () => { d.audience = aud.value; box.hidden = d.audience !== 'center'; });
+    draw();
+    return { select: aud, box };
+  }
   function lectureLabel(l) { return l.title + (l.price ? ' · ' + l.price + ' ج' : ''); }
   function audienceText(c) {
     const centers = c.audience === 'center' ? (c.centers.length ? c.centers.map(id => (data.centers.find(x => x.id === id) || {}).name).filter(Boolean).join('، ') : 'كل السناتر') : '';
-    return [c.grades.join('، '), AUD[c.audience] + (centers ? ' (' + centers + ')' : '')].join(' · ');
+    const times = c.audience === 'center' && c.schedules && c.schedules.length ? c.schedules.length + ' ميعاد' : '';
+    return [c.grades ? c.grades.join('، ') : '', AUD[c.audience || 'all'] + (centers ? ' (' + centers + (times ? ' · ' + times : '') + ')' : '')].filter(Boolean).join(' · ');
   }
   async function courses() {
     const r = await load();
@@ -164,7 +184,7 @@ window.PanelContent = (() => {
     function drawCourses() {
       if (!data.courses.length) { list.replaceChildren(h('p', { class: 'empty', text: 'لسه مفيش دورات. ابدأ بـ «دورة جديدة».' })); return; }
       list.replaceChildren(...data.courses.map((c, i) => h('div', { class: 'row-item course-row' },
-        c.image ? h('img', { class: 'course-thumb', src: c.image, alt: '' }) : h('span', { class: 'course-thumb empty-thumb' }, icon('book')),
+        imgSrc(c) ? h('img', { class: 'course-thumb', src: imgSrc(c), alt: '' }) : h('span', { class: 'course-thumb empty-thumb' }, icon('book')),
         h('div', { class: 'course-info' }, h('b', { text: c.title }), h('small', { class: 'muted', text: audienceText(c) }), h('small', { text: c.lectures.length + ' محاضرة' + (c.free ? '' : c.price ? ' · الدورة كاملة ' + c.price + ' جنيه' : '') }), c.lectures.length ? null : h('small', { class: 'warn-text', text: 'الطالب هيشوف الدورة فاضية. دوس «تعديل» وضيف محاضراتها، أو ضيفها من «كل المحاضرات» تحت.' })),
         h('div', { class: 'actions' }, c.lectures.length ? null : tone('من غير محاضرات', 'bad'), tone(c.free ? 'مجانية' : 'مدفوعة', c.free ? 'ok' : 'warn'), tone(c.active ? 'ظاهرة' : 'مخفية', c.active ? 'ok' : 'bad'),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'لأعلى', disabled: i === 0, onclick: e => order(e.currentTarget, i, -1) }, icon('up')),
@@ -184,7 +204,7 @@ window.PanelContent = (() => {
       const c = data.courses.find(x => x.id === sel.value);
       if (!c) return;
       sel.disabled = true;
-      const course = { id: c.id, title: c.title, description: c.description, image: c.image, grades: c.grades, audience: c.audience, centers: c.centers, free: c.free, price: c.price, lectures: c.lectures.concat(l.id), active: c.active };
+      const course = { id: c.id, title: c.title, description: c.description, image: c.image, grades: c.grades, audience: c.audience, centers: c.centers, schedules: c.schedules || [], free: c.free, price: c.price, lectures: c.lectures.concat(l.id), active: c.active };
       const x = await call('admin.courseSave', { course });
       sel.disabled = false;
       if (!x.ok) { sel.value = ''; alert(msg, message(x.code), 'error'); return; }
@@ -204,7 +224,7 @@ window.PanelContent = (() => {
       lecBox.replaceChildren(...shown.map(l => {
         const inCourses = data.courses.filter(c => c.lectures.includes(l.id)).map(c => c.title);
         return h('div', { class: 'row-item course-row' },
-          h('div', { class: 'course-info' }, h('b', { text: l.title }), h('small', { class: 'muted', text: l.items.length ? l.items.map(x => ({ video: 'فيديو: ', pdf: 'PDF: ', homework: 'واجب: ', exam: 'امتحان: ' }[x.kind] || '') + x.title).join(' · ') : 'لسه مفيهاش محتوى' }), h('small', { class: inCourses.length ? '' : 'warn-text', text: inCourses.length ? 'في: ' + inCourses.join('، ') : 'مش مضافة لأي دورة، فالطالب مش هيشوفها' })),
+          h('div', { class: 'course-info' }, h('b', { text: l.title }), h('small', { class: 'muted', text: l.items.length ? l.items.map(x => ({ video: 'فيديو: ', pdf: 'PDF: ', homework: 'واجب: ', exam: 'امتحان: ' }[x.kind] || '') + x.title + (x.views ? ' (' + x.views + ' مشاهدات)' : '')).join(' · ') : 'لسه مفيهاش محتوى' }), l.audience && l.audience !== 'all' ? h('small', { class: 'muted', text: 'تظهر لـ: ' + audienceText(l) }) : null, h('small', { class: inCourses.length ? '' : 'warn-text', text: inCourses.length ? 'في: ' + inCourses.join('، ') : 'مش مضافة لأي دورة، فالطالب مش هيشوفها' })),
           h('div', { class: 'actions' }, inCourses.length ? null : tone('مش في دورة', 'bad'), tone(l.price ? l.price + ' جنيه' : 'مجانية', l.price ? 'warn' : 'ok'), l.active ? null : tone('مخفية', 'bad'), addTo(l),
             h('button', { class: 'btn outline small', type: 'button', onclick: () => lectureDialog(l, () => { dlg.close(); drawAll(); }) }, icon('edit'), 'تعديل'),
             confirmButton('حذف', 'danger small', async btn => { busy(btn, true); const x = await call('admin.lectureDelete', { id: l.id }); busy(btn, false); if (!x.ok) { alert(msg, message(x.code), 'error'); return; } keep(x); alert(msg, 'اتحذفت المحاضرة من كل الدورات.', 'success'); drawAll(); })));
@@ -219,20 +239,17 @@ window.PanelContent = (() => {
     K._redraw = drawAll;
   }
   function courseDialog(c, draft) {
-    const d = draft || (c ? { ...c, grades: c.grades.slice(), centers: c.centers.slice(), lectures: c.lectures.slice() } : { id: '', title: '', description: '', image: '', grades: [], audience: 'all', centers: [], free: true, price: 0, lectures: [], active: true });
+    const d = draft || (c ? { ...c, grades: c.grades.slice(), centers: c.centers.slice(), schedules: (c.schedules || []).slice(), lectures: c.lectures.slice() } : { id: '', title: '', description: '', image: '', imageUrl: '', grades: [], audience: 'all', centers: [], schedules: [], free: true, price: 0, lectures: [], active: true });
     const box = note();
     const f = {
       title: h('input', { value: d.title, maxlength: 100, placeholder: 'مثال: 3 ثانوي سنتر سمارت' }),
       description: h('textarea', { value: d.description, maxlength: 600, rows: 3 }),
-      audience: select([['all', 'أونلاين وسنتر'], ['online', 'أونلاين بس'], ['center', 'السنتر بس']], d.audience),
       price: h('input', { type: 'number', min: 0, max: 100000, dir: 'ltr', value: String(d.price || 0) })
     };
     ['title', 'description'].forEach(k => f[k].addEventListener('input', () => { d[k] = f[k].value; }));
-    f.audience.addEventListener('change', () => { d.audience = f.audience.value; centersBox.hidden = d.audience !== 'center'; });
+    const aud = audienceEditor(d, 'الدورة');
     f.price.addEventListener('input', () => { d.price = Math.max(0, parseInt(f.price.value, 10) || 0); });
     const grades = data.grades.map(g => { const x = check(g, d.grades.includes(g)); x.box.addEventListener('change', () => { d.grades = data.grades.filter((n, i) => grades[i].box.checked); }); return x; });
-    const centers = data.centers.map(cn => { const x = check(cn.name, d.centers.includes(cn.id)); x.box.addEventListener('change', () => { d.centers = data.centers.filter((n, i) => centers[i].box.checked).map(n => n.id); }); return x; });
-    const centersBox = h('div', { class: 'field wide', hidden: d.audience !== 'center' }, h('span', { class: 'label', text: 'سناتر معينة' }), data.centers.length ? h('div', { class: 'perm-grid' }, centers.map(x => x.el)) : h('p', { class: 'muted', text: 'لسه مفيش سناتر. ضيفها من «السناتر والمواعيد».' }), h('span', { class: 'hint', text: 'سيبها كلها فاضية علشان الدورة تظهر لطلاب كل السناتر.' }));
     const free = check('مجانية: كل المحاضرات جواها مجانية للطلاب دول من غير كود', d.free);
     const priceBox = field('سعر الدورة كاملة (اختياري)', f.price, 'لو حطيت سعر، الطالب يقدر يفتح الدورة كلها مرة واحدة بالمحفظة. سيبه 0 علشان يشتري كل محاضرة لوحدها.');
     priceBox.hidden = d.free;
@@ -241,8 +258,8 @@ window.PanelContent = (() => {
     active.box.addEventListener('change', () => { d.active = active.box.checked; });
     const img = h('div', { class: 'image-pick' });
     function drawImg() {
-      img.replaceChildren(d.image ? h('img', { src: d.image, alt: 'صورة الدورة' }) : h('span', { class: 'empty-thumb' }, icon('image')),
-        h('div', { class: 'toolbar' }, h('button', { class: 'btn outline small', type: 'button', onclick: e => { const b = e.currentTarget; picker('image/jpeg,image/png,image/webp', false, async ([file]) => { busy(b, true); try { const data64 = await compress(file); const x = await call('admin.courseImage', { image: data64.split(',')[1] }); if (!x.ok) alert(box, message(x.code)); else { d.image = x.url; drawImg(); } } catch { alert(box, 'تعذر قراءة الصورة.'); } busy(b, false); }); } }, icon('upload'), d.image ? 'غيّر الصورة' : 'ارفع صورة'), d.image ? h('button', { class: 'btn outline small', type: 'button', onclick: () => { d.image = ''; drawImg(); } }, 'شيل الصورة') : null));
+      img.replaceChildren(imgSrc(d) ? h('img', { src: imgSrc(d), alt: 'صورة الدورة' }) : h('span', { class: 'empty-thumb' }, icon('image')),
+        h('div', { class: 'toolbar' }, h('button', { class: 'btn outline small', type: 'button', onclick: e => { const b = e.currentTarget; picker('image/jpeg,image/png,image/webp', false, async ([file]) => { busy(b, true); try { const data64 = await compress(file); const x = await call('admin.courseImage', { image: data64.split(',')[1] }); if (!x.ok) alert(box, message(x.code)); else { d.image = x.image; d.imageUrl = x.imageUrl || ''; drawImg(); } } catch { alert(box, 'تعذر قراءة الصورة.'); } busy(b, false); }); } }, icon('upload'), d.image ? 'غيّر الصورة' : 'ارفع صورة'), d.image ? h('button', { class: 'btn outline small', type: 'button', onclick: () => { d.image = ''; d.imageUrl = ''; drawImg(); } }, 'شيل الصورة') : null));
     }
     drawImg();
     const lecs = h('div', { class: 'list' });
@@ -264,7 +281,7 @@ window.PanelContent = (() => {
     drawLecs();
     const newLec = h('button', { class: 'btn outline', type: 'button', onclick: () => lectureDialog(null, id => { if (id && !d.lectures.includes(id)) d.lectures.push(id); courseDialog(c, d); }, () => courseDialog(c, d)) }, icon('plus'), 'محاضرة جديدة');
     const save = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-      const payload = { id: d.id, title: f.title.value.trim(), description: f.description.value.trim(), image: d.image, grades: d.grades, audience: d.audience, centers: d.audience === 'center' ? d.centers : [], free: d.free, price: d.free ? 0 : d.price, lectures: d.lectures, active: d.active };
+      const payload = { id: d.id, title: f.title.value.trim(), description: f.description.value.trim(), image: d.image, grades: d.grades, audience: d.audience, centers: d.audience === 'center' ? d.centers : [], schedules: d.audience === 'center' ? d.schedules : [], free: d.free, price: d.free ? 0 : d.price, lectures: d.lectures, active: d.active };
       if (payload.title.length < 2) { alert(box, 'اكتب اسم الدورة.'); f.title.focus(); return; }
       if (!payload.grades.length) { alert(box, 'اختار سنة دراسية واحدة على الأقل.'); return; }
       busy(save, true);
@@ -276,13 +293,14 @@ window.PanelContent = (() => {
     openDialog(d.id ? 'تعديل الدورة' : 'دورة جديدة', [
       h('div', { class: 'form-grid' }, field('اسم الدورة', f.title, '', true), field('وصف', f.description, 'اختياري', true), h('div', { class: 'field wide' }, h('span', { class: 'label', text: 'صورة الدورة' }), img)),
       h('div', { class: 'field' }, h('span', { class: 'label', text: 'السنة الدراسية' }), h('div', { class: 'perm-grid' }, grades.map(x => x.el))),
-      h('div', { class: 'form-grid' }, field('تظهر لمين', f.audience, 'أونلاين بس أو السنتر بس أو الاتنين.'), centersBox),
+      h('div', { class: 'form-grid' }, field('تظهر لمين', aud.select, 'أونلاين بس أو السنتر بس أو الاتنين.'), aud.box),
       h('div', { class: 'list' }, free.el, priceBox, active.el),
       h('div', { class: 'field' }, h('span', { class: 'label', text: 'المحاضرات بالترتيب' }), lecs, h('div', { class: 'toolbar' }, h('div', { class: 'field' }, addSel), newLec)), box
     ], [save, h('button', { class: 'btn outline', type: 'button', onclick: () => dlg.close() }, 'إلغاء')]);
   }
   function lectureDialog(l, onSaved, onBack) {
-    const d = l ? { ...l, items: l.items.map(x => ({ ...x })) } : { id: '', title: '', description: '', price: 0, active: true, items: [] };
+    const d = l ? { ...l, centers: (l.centers || []).slice(), schedules: (l.schedules || []).slice(), audience: l.audience || 'all', items: l.items.map(x => ({ ...x })) } : { id: '', title: '', description: '', price: 0, active: true, audience: 'all', centers: [], schedules: [], items: [] };
+    const aud = audienceEditor(d, 'المحاضرة');
     const box = note();
     const queue = h('div', { class: 'list' });
     const f = { title: h('input', { value: d.title, maxlength: 120, placeholder: 'مثال: المحاضرة الأولى' }), description: h('textarea', { value: d.description, maxlength: 600, rows: 2 }), price: h('input', { type: 'number', min: 0, max: 100000, dir: 'ltr', value: String(d.price || 0) }) };
@@ -312,11 +330,18 @@ window.PanelContent = (() => {
         sel.addEventListener('change', () => { it.file = sel.value; if (!it.title.trim()) { const fl = data.files.find(x => x.id === sel.value); if (fl) { it.title = fl.name; title.value = fl.name; } } });
         const upBtn = h('button', { class: 'btn outline small', type: 'button', disabled: !K.can('media.upload') }, icon('upload'), 'ارفع');
         upBtn.addEventListener('click', () => picker(it.kind === 'video' ? 'video/*' : 'application/pdf', false, async ([file]) => { busy(upBtn, true); const fl = await runUpload(file, it.kind, queue); busy(upBtn, false); if (fl) { it.file = fl.id; if (!it.title.trim()) it.title = fl.name; drawItems(); } }));
+        const limit = it.kind === 'video' ? (() => {
+          const on = check('عدد مشاهدات محدود', !!it.views);
+          const n = h('input', { type: 'number', min: 1, max: 50, dir: 'ltr', value: String(it.views || 2), 'aria-label': 'عدد المشاهدات', class: 'views-input', hidden: !it.views });
+          on.box.addEventListener('change', () => { n.hidden = !on.box.checked; it.views = on.box.checked ? Math.min(50, Math.max(1, parseInt(n.value, 10) || 2)) : 0; });
+          n.addEventListener('input', () => { if (on.box.checked) it.views = Math.min(50, Math.max(1, parseInt(n.value, 10) || 1)); });
+          return h('div', { class: 'views-limit' }, on.el, n);
+        })() : null;
         const imgBtn = it.kind === 'pdf' && K.can('media.upload') ? h('button', { class: 'btn outline small', type: 'button', onclick: () => { const keep = { d, i }; imagesDialog(null, fl => { if (fl) { keep.d.items[keep.i].file = fl.id; if (!keep.d.items[keep.i].title.trim()) keep.d.items[keep.i].title = fl.name; } reopen(); }); } }, icon('image'), 'من صور') : null;
-        return h('div', { class: 'item-row' }, h('span', { class: 'kind' }, icon(it.kind === 'video' ? 'video' : 'pdf')), title, sel, h('div', { class: 'actions' }, upBtn, imgBtn,
+        return h('div', { class: 'item-row' + (limit ? ' has-limit' : '') }, h('span', { class: 'kind' }, icon(it.kind === 'video' ? 'video' : 'pdf')), title, sel, h('div', { class: 'actions' }, upBtn, imgBtn,
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'لأعلى', disabled: i === 0, onclick: () => { [d.items[i - 1], d.items[i]] = [d.items[i], d.items[i - 1]]; drawItems(); } }, icon('up')),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'لأسفل', disabled: i === d.items.length - 1, onclick: () => { [d.items[i + 1], d.items[i]] = [d.items[i], d.items[i + 1]]; drawItems(); } }, icon('down')),
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'حذف العنصر', onclick: () => { d.items.splice(i, 1); drawItems(); } }, icon('trash'))));
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'حذف العنصر', onclick: () => { d.items.splice(i, 1); drawItems(); } }, icon('trash'))), limit);
       }) : [h('p', { class: 'muted', text: 'ضيف فيديو أو PDF أو واجب أو امتحان. مثال: فيديو الشرح، ثم ملزمة PDF، ثم الواجب.' })]));
     }
     const addVideo = h('button', { class: 'btn outline', type: 'button', onclick: () => { if (d.items.length >= 20) return; d.items.push({ id: '', kind: 'video', title: '', file: '' }); drawItems(); } }, icon('video'), 'فيديو');
@@ -329,7 +354,7 @@ window.PanelContent = (() => {
       const bad = d.items.findIndex(x => !x.file || !x.title.trim());
       if (bad !== -1) { alert(box, `العنصر رقم ${bad + 1} محتاج اسم و${QUIZ[d.items[bad].kind] ? QUIZ[d.items[bad].kind] : 'ملف'}.`); return; }
       busy(save, true);
-      const x = await call('admin.lectureSave', { lecture: { id: d.id, title: d.title, description: d.description, price: d.price, active: d.active, items: d.items.map(it => ({ id: it.id, kind: it.kind, title: it.title.trim(), file: it.file })) } });
+      const x = await call('admin.lectureSave', { lecture: { id: d.id, title: d.title, description: d.description, price: d.price, active: d.active, audience: d.audience, centers: d.audience === 'center' ? d.centers : [], schedules: d.audience === 'center' ? d.schedules : [], items: d.items.map(it => it.kind === 'video' && it.views ? { id: it.id, kind: it.kind, title: it.title.trim(), file: it.file, views: it.views } : { id: it.id, kind: it.kind, title: it.title.trim(), file: it.file }) } });
       busy(save, false);
       if (!x.ok) { alert(box, message(x.code)); return; }
       keep(x);
@@ -338,6 +363,7 @@ window.PanelContent = (() => {
     function reopen() {
       openDialog(d.id ? 'تعديل المحاضرة' : 'محاضرة جديدة', [
         h('div', { class: 'form-grid' }, field('اسم المحاضرة', f.title, '', true), field('وصف', f.description, 'اختياري', true), field('السعر بالجنيه', f.price, '0 = مجانية. في الدورات المجانية المحاضرة بتبقى مجانية تلقائي.'), h('div', { class: 'field' }, h('span', { class: 'label', text: 'الحالة' }), active.el)),
+        h('div', { class: 'form-grid' }, field('المحاضرة تظهر لمين', aud.select, 'جوه الدورة: لكل طلابها، أو أونلاين بس، أو سناتر ومواعيد معينة.'), aud.box),
         h('div', { class: 'field' }, h('span', { class: 'label', text: 'محتوى المحاضرة بالترتيب' }), items, h('div', { class: 'toolbar' }, h('span', { class: 'muted', text: 'ضيف:' }), addVideo, addPdf, addHw, addExam)), queue, box
       ], [save, h('button', { class: 'btn outline', type: 'button', onclick: () => (onBack ? onBack() : dlg.close()) }, onBack ? 'رجوع للدورة' : 'إلغاء')]);
       drawItems();

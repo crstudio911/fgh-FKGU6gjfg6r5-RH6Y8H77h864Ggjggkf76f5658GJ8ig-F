@@ -11,15 +11,90 @@ window.PanelCodes = (() => {
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const state = { q: '', offset: 0 };
-  const codesKey = () => 'codes:' + JSON.stringify([state.q, state.offset]);
-  const prefetch = () => K.get(codesKey(), () => call('admin.codes', { q: state.q, offset: state.offset }));
+  const state = { q: '', offset: 0, kind: '', state: '', amount: '' };
+  const codesKey = () => 'codes:' + JSON.stringify([state.q, state.offset, state.kind, state.state, state.amount]);
+  const prefetch = () => K.get(codesKey(), () => call('admin.codes', { q: state.q, offset: state.offset, kind: state.kind, state: state.state, amount: parseInt(state.amount, 10) || 0 }));
+  const DEFAULT_MESSAGES = ['ذاكر النهارده علشان تفرح بكرة. مستر إسلام معاك خطوة بخطوة.', 'الكيمياء مش صعبة، هي بس محتاجة حد يفهّمهالك صح.', 'كل محاضرة بتحلها بتقربك من الدرجة النهائية.', 'ركّز، حل الواجب، وراجع أول بأول. النتيجة هتفرق معاك.', 'التفوق قرار، وأنت أخدته. بالتوفيق يا بطل.', 'متأجلش مذاكرة النهارده لبكرة، الوقت هو أهم معادلة.'];
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  let cardArt = null;
+  function art() {
+    if (cardArt) return cardArt;
+    cardArt = new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => { cardArt = null; reject(new Error('art')); }; im.src = 'img/code-card.jpg'; });
+    return cardArt;
+  }
+  function fitText(ctx, text, max, size, min, weight, family) {
+    let f = size;
+    ctx.font = weight + ' ' + f + 'px ' + family;
+    while (ctx.measureText(text).width > max && f > min) { f -= 1; ctx.font = weight + ' ' + f + 'px ' + family; }
+    if (ctx.measureText(text).width <= max) return text;
+    let t = text;
+    while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
+    return t + '…';
+  }
+  function drawCard(ctx, im, x, y, w, hgt, c) {
+    ctx.save();
+    ctx.drawImage(im, x, y, w, hgt);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.direction = 'rtl';
+    ctx.fillStyle = '#E8F7FF';
+    const d = fitText(ctx, c.desc, w * 0.54, Math.round(hgt * 0.05), 9, '700', 'Zain, Cairo, sans-serif');
+    ctx.fillText(d, x + w * 0.6785, y + hgt * 0.386);
+    ctx.fillStyle = '#D6E6FF';
+    const m = fitText(ctx, c.msg, w * 0.54, Math.round(hgt * 0.04), 8, '400', 'Zain, Cairo, sans-serif');
+    ctx.fillText(m, x + w * 0.683, y + hgt * 0.84);
+    ctx.direction = 'ltr';
+    ctx.shadowColor = 'rgba(33,212,253,.85)'; ctx.shadowBlur = Math.round(hgt * 0.03);
+    ctx.fillStyle = '#FFFFFF';
+    const code = fitText(ctx, c.code, w * 0.42, Math.round(hgt * 0.085), 10, '700', 'Outfit, sans-serif');
+    ctx.fillText(code, x + w * 0.735, y + hgt * 0.607);
+    ctx.restore();
+  }
+  async function codesPdf(cards, per, batch) {
+    await Promise.all([document.fonts.load('700 40px Zain'), document.fonts.load('400 40px Zain'), document.fonts.load('700 40px Outfit')]).catch(() => {});
+    const im = await art();
+    const land = per === 4;
+    const W = land ? 1754 : 1240, H = land ? 1240 : 1754, M = 40, G = 28;
+    const cols = land ? 2 : 2, rows = per / cols;
+    const cw = Math.min((W - M * 2 - G * (cols - 1)) / cols, ((H - M * 2 - G * (rows - 1)) / rows) * 1.5), ch = cw / 1.5;
+    const ox = (W - (cw * cols + G * (cols - 1))) / 2, oy = (H - (ch * rows + G * (rows - 1))) / 2;
+    const pages = [];
+    for (let i = 0; i < cards.length; i += per) {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+      cards.slice(i, i + per).forEach((card, j) => {
+        const x = ox + (j % cols) * (cw + G), y = oy + Math.floor(j / cols) * (ch + G);
+        ctx.save(); ctx.setLineDash([8, 6]); ctx.strokeStyle = '#B8C2D0'; ctx.lineWidth = 1.5; ctx.strokeRect(x - G / 2 + 2, y - G / 2 + 2, cw + G - 4, ch + G - 4); ctx.restore();
+        drawCard(ctx, im, x, y, cw, ch, card);
+      });
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+      pages.push({ bytes: new Uint8Array(await blob.arrayBuffer()), w: W, h: H });
+    }
+    const pdf = ImgPdf.build(pages, 'Smart Chemistry codes ' + batch);
+    const url = URL.createObjectURL(pdf);
+    const a = h('a', { href: url, download: 'codes-' + batch + '-' + per + '.pdf' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
   async function codes() {
     const r = await prefetch();
     if (!r.ok) return failed(r, codes);
     const msg = note('success');
-    const q = h('input', { type: 'search', value: state.q, placeholder: 'رقم الدفعة أو آخر 4 حروف أو الملاحظة', maxlength: 60 });
-    const search = h('form', { class: 'toolbar', role: 'search', onsubmit: e => { e.preventDefault(); state.q = q.value.trim(); state.offset = 0; K.loading(); codes(); } }, field('بحث', q), h('button', { class: 'btn outline', type: 'submit' }, icon('search'), 'بحث'));
+    const q = h('input', { type: 'search', value: state.q, placeholder: 'الدفعة أو آخر 4 حروف أو الملاحظة أو اسم المحتوى', maxlength: 60 });
+    const fk = select([['', 'كل الأنواع'], ['wallet', 'شحن محفظة'], ['unlock', 'كود مخصوص']], state.kind);
+    const fs = select([['', 'كل الحالات'], ['active', 'شغال'], ['used', 'مستخدم'], ['expired', 'منتهي'], ['off', 'موقوف']], state.state);
+    const fa = h('input', { type: 'number', min: 0, max: 100000, dir: 'ltr', value: state.amount, placeholder: 'أي مبلغ' });
+    const run = () => { state.q = q.value.trim(); state.kind = fk.value; state.state = fs.value; state.amount = fa.value.trim(); state.offset = 0; K.loading(); codes(); };
+    fk.addEventListener('change', run); fs.addEventListener('change', run);
+    const reset = state.q || state.kind || state.state || state.amount ? h('button', { class: 'btn outline', type: 'button', onclick: () => { state.q = ''; state.kind = ''; state.state = ''; state.amount = ''; state.offset = 0; K.loading(); codes(); } }, icon('x'), 'مسح الفلاتر') : null;
+    const search = h('form', { class: 'toolbar code-filters', role: 'search', onsubmit: e => { e.preventDefault(); run(); } }, field('بحث', q), field('النوع', fk), field('الحالة', fs), field('مبلغ الشحن', fa), h('button', { class: 'btn outline', type: 'submit' }, icon('filter'), 'فلترة'), reset);
+    const messages = K.can('codes.create') ? (() => {
+      const box = note('success');
+      const area = h('textarea', { rows: 5, maxlength: 4000, placeholder: DEFAULT_MESSAGES.slice(0, 3).join('\n') });
+      area.value = (r.messages || []).join('\n');
+      const save = h('button', { class: 'btn primary small', type: 'button', onclick: async () => { busy(save, true); const x = await call('admin.settingsSave', { settings: { code_messages: area.value.split('\n').map(v => v.trim()).filter(Boolean) } }); busy(save, false); if (!x.ok) { alert(box, message(x.code)); return; } K.drop('codes'); r.messages = area.value.split('\n').map(v => v.trim()).filter(Boolean); alert(box, 'اتحفظت الرسائل. هتتوزع عشوائي على الأكواد الجديدة.', 'success'); } }, icon('check'), 'حفظ الرسائل');
+      return h('details', { class: 'code-messages' }, h('summary', {}, icon('edit'), 'رسائل كارت الكود (' + ((r.messages || []).length || 'الافتراضية') + ')'), field('كل رسالة في سطر', area, 'لحد 30 رسالة، كل واحدة لحد 160 حرف. لو سيبتها فاضية هنستخدم رسائل جاهزة.', true), h('div', { class: 'actions' }, save), box);
+    })() : null;
     const rows = r.codes.map(c => [
       h('div', {}, h('b', { class: 'num', text: c.hint }), h('div', { class: 'muted small', text: 'دفعة ' + c.batch + (c.note ? ' · ' + c.note : '') })),
       c.kind === 'wallet' ? tone('شحن ' + c.amount + ' ج', 'ok') : h('small', { text: 'يفتح: ' + c.targets.join('، ') }),
@@ -32,7 +107,7 @@ window.PanelCodes = (() => {
     const create = K.can('codes.create') ? h('button', { class: 'btn primary', type: 'button', onclick: () => createDialog(r) }, icon('plus'), 'أكواد جديدة') : null;
     setView(card('الأكواد', `${r.total} كود. الكود بيظهر كامل مرة واحدة بس وقت إنشائه، فحمّله أو انسخه ساعتها.`, create,
       h('ol', { class: 'steps-guide' }, h('li', { text: 'كود شحن: بيضيف رصيد لمحفظة الطالب، وبيشتري بيه أي محاضرة أو دورة مدفوعة.' }), h('li', { text: 'كود مخصوص: بيفتح دورات أو محاضرات محددة مباشرة، وممكن يفتح أكتر من حاجة مرة واحدة.' })),
-      msg, search, grid(['الكود', 'النوع', 'الاستخدام', 'ينتهي', 'الحالة', 'اتعمل', ''], rows, 'لسه مفيش أكواد.'), pager(r.total, r.offset, 100, o => { state.offset = o; K.loading(); codes(); })));
+      msg, messages, search, grid(['الكود', 'النوع', 'الاستخدام', 'ينتهي', 'الحالة', 'اتعمل', ''], rows, 'لسه مفيش أكواد.'), pager(r.total, r.offset, 100, o => { state.offset = o; K.loading(); codes(); })));
   }
   function createDialog(r) {
     const box = note();
@@ -60,15 +135,22 @@ window.PanelCodes = (() => {
       busy(go, false);
       if (!x.ok) { alert(box, message(x.code)); return; }
       K.drop('codes');
-      showCodes(x, payload);
+      showCodes(x, payload, r);
     } }, icon('ticket'), 'إنشاء الأكواد');
     openDialog('أكواد جديدة', [h('div', { class: 'form-grid' }, field('نوع الكود', kind), amountBox, targetBox, field('عدد الأكواد', count, 'لحد 200 في المرة.'), field('كل كود يتستخدم كام مرة', uses, 'كل طالب يستخدم الكود مرة واحدة بس.'), field('ينتهي في', expires, 'اختياري'), field('ملاحظة', memo, 'تساعدك تعرف الدفعة دي بعدين.')), box], [go, h('button', { class: 'btn outline', type: 'button', onclick: () => dlg.close() }, 'إلغاء')]);
   }
-  function showCodes(x, p) {
+  function showCodes(x, p, r) {
     const text = x.codes.join('\n');
+    const pool = (x.messages && x.messages.length ? x.messages : DEFAULT_MESSAGES);
+    const names = (x.targets || []).map(t => t.title).filter(Boolean);
+    const desc = x.kind === 'wallet' ? 'بيشحن محفظتك ' + x.amount + ' جنيه على المنصة' : 'بيفتحلك: ' + (names.join('، ') || 'محتوى مخصوص');
+    const cards = x.codes.map(code => ({ code, desc, msg: pick(pool) }));
+    const per = select([['4', '4 أكواد في الصفحة'], ['6', '6 أكواد في الصفحة'], ['8', '8 أكواد في الصفحة']], '8');
+    const pdfBtn = h('button', { class: 'btn primary', type: 'button', onclick: async () => { busy(pdfBtn, true); try { await codesPdf(cards, parseInt(per.value, 10), x.batch); } catch { pdfBtn.lastChild.textContent = 'جرّب تاني'; } busy(pdfBtn, false); } }, icon('printer'), 'تحميل PDF للطباعة');
     const copy = h('button', { class: 'btn outline', type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(text); copy.lastChild.textContent = 'اتنسخ'; } catch { copy.lastChild.textContent = 'انسخ يدوي'; } } }, icon('copy'), 'نسخ الكل');
-    const file = h('button', { class: 'btn primary', type: 'button', onclick: () => download('codes-' + x.batch + '.csv', csv([['الكود', 'النوع', 'القيمة', 'الدفعة', 'الملاحظة'], ...x.codes.map(c => [c, x.kind === 'wallet' ? 'شحن' : 'مخصوص', x.kind === 'wallet' ? x.amount + ' جنيه' : p.targets.length + ' محتوى', x.batch, p.note])])) }, icon('download'), 'تحميل CSV');
-    openDialog('اتعمل ' + x.codes.length + ' كود', [h('p', { class: 'alert', 'data-type': 'warn', text: 'الأكواد دي مش هتظهر كاملة تاني. حمّلها أو انسخها دلوقتي وخزّنها في مكان آمن.' }), h('div', { class: 'secret codes-box', dir: 'ltr', text: text })], [file, copy, h('span', { class: 'spacer' }), h('button', { class: 'btn outline', type: 'button', onclick: () => { dlg.close(); codes(); } }, 'خلصت')]);
+    const file = h('button', { class: 'btn primary', type: 'button', onclick: () => download('codes-' + x.batch + '.csv', csv([['الكود', 'النوع', 'القيمة', 'الدفعة', 'الملاحظة', 'رسالة الكارت'], ...cards.map(c => [c.code, x.kind === 'wallet' ? 'شحن' : 'مخصوص', x.kind === 'wallet' ? x.amount + ' جنيه' : names.join('، ') || p.targets.length + ' محتوى', x.batch, p.note, c.msg])])) }, icon('download'), 'تحميل CSV');
+    file.className = 'btn outline';
+    openDialog('اتعمل ' + x.codes.length + ' كود', [h('p', { class: 'alert', 'data-type': 'warn', text: 'الأكواد دي مش هتظهر كاملة تاني. حمّلها أو انسخها دلوقتي وخزّنها في مكان آمن.' }), h('div', { class: 'secret codes-box', dir: 'ltr', text: text }), h('div', { class: 'pdf-pick' }, field('شكل الطباعة', per, 'كل كارت فيه الكود ووظيفته ورسالة من المنصة، وجاهز للقص.'))], [pdfBtn, file, copy, h('span', { class: 'spacer' }), h('button', { class: 'btn outline', type: 'button', onclick: () => { dlg.close(); codes(); } }, 'خلصت')]);
   }
   async function money(s) {
     openDialog('محفظة ' + s.name, [h('p', { class: 'loading-view', text: 'جاري التحميل…' })], [h('button', { class: 'btn outline', type: 'button', onclick: () => dlg.close() }, 'إغلاق')]);

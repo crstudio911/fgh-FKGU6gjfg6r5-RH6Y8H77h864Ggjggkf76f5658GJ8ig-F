@@ -243,10 +243,9 @@ window.PanelAssess = (() => {
         meter.firstChild.style.setProperty('--p', pct(x) + '%');
         return [h('div', {}, h('b', { text: x.name || '—' }), h('div', { class: 'num muted', text: x.phone })), h('small', { text: [x.grade, x.mode === 'center' ? x.centerName || 'سنتر' : x.mode ? 'أونلاين' : ''].filter(Boolean).join(' · ') || '—' }), tone(s[0], s[1]),
           x.status === 'open' ? h('span', { class: 'muted', text: x.answered + ' / ' + x.total + ' متجاوب' }) : h('div', { class: 'score-cell' }, h('b', { class: 'num', text: (x.score ?? 0) + ' / ' + x.total }), meter, h('small', { class: 'num', text: pct(x) + '%' })),
-          h('span', { text: x.seconds ? span(x.seconds) : '—' }), x.exits ? tone(String(x.exits), 'warn') : h('span', { class: 'muted', text: '0' }), h('small', { text: date(x.submittedAt || x.startedAt, true) }),
-          K.can('results.manage') ? confirmButton('إعادة', 'outline small', async btn => { busy(btn, true); const y = await call('admin.resultReset', { id: x.id }); busy(btn, false); if (!y.ok) { alert(msg, message(y.code)); return; } r.attempts = r.attempts.filter(z => z.id !== x.id); K.drop('results'); alert(msg, 'اتمسحت محاولة ' + x.name + '، ويقدر يحل تاني.', 'success'); draw(); }) : ''];
+          h('span', { text: x.seconds ? span(x.seconds) : '—' }), x.exits ? tone(String(x.exits), 'warn') : h('span', { class: 'muted', text: '0' }), h('small', { text: date(x.submittedAt || x.startedAt, true) })];
       });
-      tableBox.replaceChildren(grid(['الطالب', 'المرحلة', 'الحالة', 'الدرجة', 'المدة', 'خروج', 'الوقت', ''], rows, 'لسه محدش حل.'));
+      tableBox.replaceChildren(grid(['الطالب', 'المرحلة', 'الحالة', 'الدرجة', 'المدة', 'خروج', 'الوقت'], rows, 'لسه محدش حل.'));
     }
     q.addEventListener('input', draw);
     draw();
