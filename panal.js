@@ -1,6 +1,6 @@
 window.PANEL_CONFIG = Object.freeze({
   api: 'https://smartchemistry.mahmoudmomajeed.workers.dev/api',
-  site: 'https://smart-chemistry.mahmoudmomajeed.workers.dev'
+  site: 'https://smart-chemistry.pages.dev'
 });
 const Panel = (() => {
   const KEY = 'sc-panel-token';

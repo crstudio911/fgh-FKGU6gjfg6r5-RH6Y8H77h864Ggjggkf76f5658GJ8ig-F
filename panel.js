@@ -34,7 +34,7 @@
     'admin.lectureSave': ['content', 'codes', 'assess', 'media'], 'admin.lectureDelete': ['content', 'codes', 'assess', 'media'],
     'admin.centersSave': ['centers', 'content', 'students'], 'admin.uploadDone': ['media', 'content', 'assess'], 'admin.fileDelete': ['media', 'content', 'assess'],
     'admin.codesCreate': ['codes'], 'admin.codeToggle': ['codes'], 'admin.eventsClear': ['events'], 'admin.unblock': ['blocks'],
-    'admin.settingsSave': ['settings', 'overview'], 'admin.staffSave': ['staff', 'overview'], 'admin.staffDelete': ['staff', 'overview'], 'admin.auditClear': ['overview'],
+    'admin.settingsSave': ['settings', 'overview', 'codes'], 'admin.staffSave': ['staff', 'overview'], 'admin.staffDelete': ['staff', 'overview'], 'admin.auditClear': ['overview'],
     'admin.run': ['health', 'overview', 'students', 'events', 'blocks'], 'admin.assessSave': ['assess', 'content', 'media'], 'admin.assessDelete': ['assess', 'content', 'media']
   };
   function drop(...prefixes) { for (const k of [...store.keys()]) if (prefixes.some(p => k === p || k.startsWith(p + ':'))) { store.delete(k); stamps.delete(k); } }
@@ -451,21 +451,22 @@
     const maint = check('وضع الصيانة: إيقاف دخول الطلاب مؤقتًا', s.maintenance === 'true');
     const mm = h('textarea', { maxlength: 300, value: s.maintenance_message });
     const ann = h('textarea', { maxlength: 300, value: s.announcement });
+    const codeMessages = h('textarea', { rows: 5, maxlength: 8050, value: s.code_messages || '' });
     const hours = h('input', { type: 'number', min: 1, max: 720, dir: 'ltr', value: s.block_hours || '24' });
     const msg = note();
     const save = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
       const h2 = Number(hours.value);
       if (!Number.isInteger(h2) || h2 < 1 || h2 > 720) { alert(msg, 'مدة الحظر من ساعة لـ 720 ساعة.'); return; }
       busy(save, true);
-      const x = await call('admin.settingsSave', { settings: { registration_open: reg.box.checked, maintenance: maint.box.checked, maintenance_message: mm.value.trim(), announcement: ann.value.trim(), block_hours: h2 } });
+      const x = await call('admin.settingsSave', { settings: { registration_open: reg.box.checked, maintenance: maint.box.checked, maintenance_message: mm.value.trim(), announcement: ann.value.trim(), block_hours: h2, code_messages: codeMessages.value.split('\n').map(v => v.trim()).filter(Boolean) } });
       busy(save, false);
       if (x.ok) put('settings', { ok: true, settings: x.settings });
       alert(msg, x.ok ? 'تم حفظ الإعدادات وتطبيقها على الموقع.' : message(x.code), x.ok ? 'success' : 'error');
     } }, icon('check'), 'حفظ الإعدادات');
     setView(card('إعدادات الموقع', 'التغييرات بتتطبق على الموقع خلال ثواني.', save, msg,
       h('div', { class: 'list' }, reg.el, maint.el),
-      h('div', { class: 'form-grid' }, field('رسالة الصيانة', mm, 'تظهر في صفحة الصيانة. وقت الصيانة محدش من الطلاب يقدر يفتح المنصة.', true), field('إعلان عام', ann, 'يظهر أعلى الصفحة الأولى وفي الرئيسية للطلاب. سيبه فاضي لإخفائه.', true), field('مدة حظر الجهاز (بالساعات)', hours, 'لما طالب يحاول يفتح أدوات المطور أو كود الصفحة.'))),
-      can('contacts.edit') ? h('p', { class: 'alert', 'data-type': 'info' }, 'أرقام المستر والدعم العلمي ودعم المنصة اتنقلت لصفحة ', h('a', { href: '#contacts', class: 'link-btn' }, 'أرقام التواصل'), '.') : null);
+      h('div', { class: 'form-grid' }, field('رسالة الصيانة', mm, 'تظهر في صفحة الصيانة. وقت الصيانة محدش من الطلاب يقدر يفتح المنصة.', true), field('إعلان عام', ann, 'يظهر أعلى الصفحة الأولى وفي الرئيسية للطلاب. سيبه فاضي لإخفائه.', true), field('رسائل كارت الكود', codeMessages, 'كل رسالة في سطر؛ لحد 50 رسالة، كل واحدة لحد 160 حرف. بتتوزع عشوائي على الكروت الجديدة. سيبها فاضية للرسائل الافتراضية.', true), field('مدة حظر الجهاز (بالساعات)', hours, 'لما طالب يحاول يفتح أدوات المطور أو كود الصفحة.'))),
+      ...(can('contacts.edit') ? [h('p', { class: 'alert', 'data-type': 'info' }, 'أرقام المستر والدعم العلمي ودعم المنصة اتنقلت لصفحة ', h('a', { href: '#contacts', class: 'link-btn' }, 'أرقام التواصل'), '.')] : []));
   }
 
   async function contacts() {

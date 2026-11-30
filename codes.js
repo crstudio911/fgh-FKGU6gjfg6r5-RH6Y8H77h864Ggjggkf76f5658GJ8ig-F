@@ -88,13 +88,6 @@ window.PanelCodes = (() => {
     fk.addEventListener('change', run); fs.addEventListener('change', run);
     const reset = state.q || state.kind || state.state || state.amount ? h('button', { class: 'btn outline', type: 'button', onclick: () => { state.q = ''; state.kind = ''; state.state = ''; state.amount = ''; state.offset = 0; K.loading(); codes(); } }, icon('x'), 'مسح الفلاتر') : null;
     const search = h('form', { class: 'toolbar code-filters', role: 'search', onsubmit: e => { e.preventDefault(); run(); } }, field('بحث', q), field('النوع', fk), field('الحالة', fs), field('مبلغ الشحن', fa), h('button', { class: 'btn outline', type: 'submit' }, icon('filter'), 'فلترة'), reset);
-    const messages = K.can('codes.create') ? (() => {
-      const box = note('success');
-      const area = h('textarea', { rows: 5, maxlength: 4000, placeholder: DEFAULT_MESSAGES.slice(0, 3).join('\n') });
-      area.value = (r.messages || []).join('\n');
-      const save = h('button', { class: 'btn primary small', type: 'button', onclick: async () => { busy(save, true); const x = await call('admin.settingsSave', { settings: { code_messages: area.value.split('\n').map(v => v.trim()).filter(Boolean) } }); busy(save, false); if (!x.ok) { alert(box, message(x.code)); return; } K.drop('codes'); r.messages = area.value.split('\n').map(v => v.trim()).filter(Boolean); alert(box, 'اتحفظت الرسائل. هتتوزع عشوائي على الأكواد الجديدة.', 'success'); } }, icon('check'), 'حفظ الرسائل');
-      return h('details', { class: 'code-messages' }, h('summary', {}, icon('edit'), 'رسائل كارت الكود (' + ((r.messages || []).length || 'الافتراضية') + ')'), field('كل رسالة في سطر', area, 'لحد 30 رسالة، كل واحدة لحد 160 حرف. لو سيبتها فاضية هنستخدم رسائل جاهزة.', true), h('div', { class: 'actions' }, save), box);
-    })() : null;
     const rows = r.codes.map(c => [
       h('div', {}, h('b', { class: 'num', text: c.hint }), h('div', { class: 'muted small', text: 'دفعة ' + c.batch + (c.note ? ' · ' + c.note : '') })),
       c.kind === 'wallet' ? tone('شحن ' + c.amount + ' ج', 'ok') : h('small', { text: 'يفتح: ' + c.targets.join('، ') }),
@@ -107,7 +100,7 @@ window.PanelCodes = (() => {
     const create = K.can('codes.create') ? h('button', { class: 'btn primary', type: 'button', onclick: () => createDialog(r) }, icon('plus'), 'أكواد جديدة') : null;
     setView(card('الأكواد', `${r.total} كود. الكود بيظهر كامل مرة واحدة بس وقت إنشائه، فحمّله أو انسخه ساعتها.`, create,
       h('ol', { class: 'steps-guide' }, h('li', { text: 'كود شحن: بيضيف رصيد لمحفظة الطالب، وبيشتري بيه أي محاضرة أو دورة مدفوعة.' }), h('li', { text: 'كود مخصوص: بيفتح دورات أو محاضرات محددة مباشرة، وممكن يفتح أكتر من حاجة مرة واحدة.' })),
-      msg, messages, search, grid(['الكود', 'النوع', 'الاستخدام', 'ينتهي', 'الحالة', 'اتعمل', ''], rows, 'لسه مفيش أكواد.'), pager(r.total, r.offset, 100, o => { state.offset = o; K.loading(); codes(); })));
+      msg, search, grid(['الكود', 'النوع', 'الاستخدام', 'ينتهي', 'الحالة', 'اتعمل', ''], rows, 'لسه مفيش أكواد.'), pager(r.total, r.offset, 100, o => { state.offset = o; K.loading(); codes(); })));
   }
   function createDialog(r) {
     const box = note();
