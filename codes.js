@@ -37,20 +37,20 @@ window.PanelCodes = (() => {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.direction = 'rtl';
     ctx.fillStyle = '#E8F7FF';
-    const d = fitText(ctx, c.desc, w * 0.54, Math.round(hgt * 0.05), 9, '700', 'Zain, Cairo, sans-serif');
+    const d = fitText(ctx, c.desc, w * 0.54, Math.round(hgt * 0.05), 9, '700', '"Readex Pro", "IBM Plex Sans Arabic", Tahoma, sans-serif');
     ctx.fillText(d, x + w * 0.6785, y + hgt * 0.386);
     ctx.fillStyle = '#D6E6FF';
-    const m = fitText(ctx, c.msg, w * 0.54, Math.round(hgt * 0.04), 8, '400', 'Zain, Cairo, sans-serif');
+    const m = fitText(ctx, c.msg, w * 0.54, Math.round(hgt * 0.04), 8, '400', '"Readex Pro", "IBM Plex Sans Arabic", Tahoma, sans-serif');
     ctx.fillText(m, x + w * 0.683, y + hgt * 0.84);
     ctx.direction = 'ltr';
     ctx.shadowColor = 'rgba(33,212,253,.85)'; ctx.shadowBlur = Math.round(hgt * 0.03);
     ctx.fillStyle = '#FFFFFF';
-    const code = fitText(ctx, c.code, w * 0.42, Math.round(hgt * 0.085), 10, '700', 'Outfit, sans-serif');
+    const code = fitText(ctx, c.code, w * 0.42, Math.round(hgt * 0.085), 10, '700', '"Readex Pro", Arial, sans-serif');
     ctx.fillText(code, x + w * 0.735, y + hgt * 0.607);
     ctx.restore();
   }
   async function codesPdf(cards, per, batch) {
-    await Promise.all([document.fonts.load('700 40px Zain'), document.fonts.load('400 40px Zain'), document.fonts.load('700 40px Outfit')]).catch(() => {});
+    await Promise.all([document.fonts.load('700 40px "Readex Pro"'), document.fonts.load('400 40px "Readex Pro"')]).catch(() => {});
     const im = await art();
     const land = per === 4;
     const W = land ? 1754 : 1240, H = land ? 1240 : 1754, M = 40, G = 28;

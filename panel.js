@@ -5,7 +5,7 @@
   if (!token) { location.replace('index.html'); return; }
   const view = $('#view'), dlg = $('#dlg');
   let me = null;
-  const ACTION_LABELS = { login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات' };
+  const ACTION_LABELS = { login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات', 'data.save': 'تعديل بيانات بعد المراجعة', 'data.import': 'استبدال ورقة من Excel', 'student.devices': 'إعادة ضبط بصمات طالب', 'students.devices': 'إعادة ضبط بصمات كل الطلاب', 'students.sessions': 'إنهاء جلسات كل الطلاب' };
   const SECTIONS = [
     { id: 'overview', title: 'نظرة عامة', icon: 'home', perm: '', keys: ['overview'], render: overview, prefetch: () => get('overview', () => call('admin.overview')) },
     { id: 'students', title: 'الطلاب', icon: 'users', perm: 'students.view', keys: ['students'], render: students, prefetch: () => get(studentsKey(), () => call('admin.students', { q: sq.q, status: sq.status, offset: sq.offset })) },
@@ -28,7 +28,8 @@
   ];
   const store = new Map(), stamps = new Map(), pending = new Map();
   const WRITES = {
-    'admin.studentSave': ['students', 'overview'], 'admin.studentLogout': ['overview'], 'admin.studentDelete': ['students', 'overview'],
+    'admin.studentSave': ['students', 'overview'], 'admin.studentLogout': ['overview', 'devices'], 'admin.studentDelete': ['students', 'overview', 'devices'], 'admin.deviceReset': ['overview', 'devices'], 'admin.studentsReset': ['overview', 'devices', 'health'],
+    'admin.dataSave': ['data', 'students', 'overview', 'stages', 'content', 'centers', 'codes', 'notices', 'settings', 'assess', 'results', 'media', 'blocks', 'devices'], 'admin.dataImport': ['data', 'students', 'overview', 'stages', 'content', 'centers', 'codes', 'notices', 'settings', 'assess', 'results', 'media', 'blocks', 'devices'],
     'admin.stagesSave': ['stages', 'overview', 'content', 'notices', 'centers', 'students'], 'admin.noticesSave': ['notices'],
     'admin.courseSave': ['content', 'codes', 'overview', 'assess', 'media'], 'admin.courseDelete': ['content', 'codes', 'overview', 'assess', 'media'], 'admin.coursesOrder': ['content'],
     'admin.lectureSave': ['content', 'codes', 'assess', 'media'], 'admin.lectureDelete': ['content', 'codes', 'assess', 'media'],
@@ -192,7 +193,8 @@
       actions.append(h('button', { class: 'btn outline small', type: 'button', onclick: () => studentDialog(s, r.grades, r.reasons, '', r.centers) }, icon(editable ? 'edit' : 'eye'), editable ? 'تعديل' : 'عرض'));
       return [h('div', {}, h('b', { text: s.name }), h('div', { class: 'muted small', text: s.mode === 'center' ? 'سنتر' + (s.centerName ? ' · ' + s.centerName : '') + (s.scheduleLabel ? ' · ' + s.scheduleLabel : '') : 'أونلاين' }), s.locked ? h('small', { class: 'muted', text: ' · مقفول مؤقتًا' }) : null, s.status === 'reject' ? h('div', { class: 'muted reject-summary', text: rejectSummary(s.reject) }) : null), num(s.studentPhone), s.grade || '—', pill(s.status), date(s.createdAt), actions];
     });
-    setView(card('الطلاب', `${r.total} نتيجة`, null, form, msg, grid(['الاسم', 'رقم الطالب', 'المرحلة', 'الحالة', 'التسجيل', ''], rows, 'مفيش طلاب مطابقين.'), pager(r.total, r.offset, 50, o => { sq.offset = o; loading(); students(); })));
+    const bulk = [can('students.logout') ? h('button', { class: 'btn outline small', type: 'button', onclick: () => resetAll('sessions') }, icon('logout'), 'إنهاء جلسات الكل') : null, can('students.devices') ? h('button', { class: 'btn outline small', type: 'button', onclick: () => resetAll('devices') }, icon('monitor'), 'ريسيت بصمات الكل') : null].filter(Boolean);
+    setView(card('الطلاب', `${r.total} نتيجة`, bulk.length ? bulk : null, form, msg, grid(['الاسم', 'رقم الطالب', 'المرحلة', 'الحالة', 'التسجيل', ''], rows, 'مفيش طلاب مطابقين.'), pager(r.total, r.offset, 50, o => { sq.offset = o; loading(); students(); })));
   }
   function waLink(s, kind, reasons) {
     const site = (window.PANEL_CONFIG.site || '').replace(/\/$/, '') + '/login/login.html';
@@ -276,12 +278,8 @@
       nextPassword.value = '';
       alert(box, 'تم تغيير كلمة المرور وإنهاء كل جلسات الطالب وإلغاء أكواد الاستعادة القديمة.', 'success');
     });
-    const out = !can('students.logout') ? null : confirmButton('خروج من الأجهزة', 'outline', async btn => {
-      busy(btn, true);
-      const x = await call('admin.studentLogout', { id: s.id });
-      busy(btn, false);
-      alert(box, x.ok ? `تم إنهاء ${x.count} جلسة.` : message(x.code), x.ok ? 'success' : 'error');
-    });
+    const devBox = can('students.devices') || can('students.logout') ? h('section', { class: 'device-box wide', 'aria-label': 'الأجهزة والجلسات' }) : null;
+    if (devBox) { body.push(devBox); deviceBox(devBox, s, box); }
     const del = can('students.delete') ? confirmButton('حذف الطالب', 'danger', async btn => {
       busy(btn, true);
       const x = await call('admin.studentDelete', { id: s.id });
@@ -290,8 +288,62 @@
       dlg.close(); students();
     }) : null;
     const money = can('wallet.view') ? h('button', { class: 'btn outline', type: 'button', onclick: () => window.PanelCodes.money(s) }, icon('wallet'), 'المحفظة والمحتوى') : null;
-    openDialog(s.name, body, [save, temp, out, money, h('span', { class: 'spacer' }), del].filter(Boolean));
+    openDialog(s.name, body, [save, temp, money, h('span', { class: 'spacer' }), del].filter(Boolean));
     if (preset === 'reject') picks[0]?.box.focus();
+  }
+
+  async function deviceBox(el, s, box) {
+    el.replaceChildren(h('p', { class: 'muted', text: 'جاري تحميل الأجهزة…' }));
+    const r = await get('devices:' + s.id, () => call('admin.studentDevices', { id: s.id }));
+    if (!el.isConnected) return;
+    if (!r.ok) { el.replaceChildren(h('p', { class: 'alert', text: message(r.code) })); return; }
+    const reload = () => { drop('devices'); deviceBox(el, s, box); };
+    const head = h('div', { class: 'device-head' }, h('div', {}, h('h3', { text: 'الأجهزة والجلسات' }), h('p', { class: 'muted small', text: 'البصمة هي الجهاز المسموح له يدخل، والجلسة هي تسجيل دخول مفتوح دلوقتي. تسجيل الخروج بيقفل الجلسة بس، والبصمة بتفضل محجوزة.' })), h('div', { class: 'device-count' }, h('b', { class: 'num', text: r.devices.length + ' / ' + r.max }), h('small', { text: 'بصمات' }), h('b', { class: 'num', text: String(r.sessions) }), h('small', { text: 'جلسات' })));
+    const list = r.devices.length ? h('ul', { class: 'device-list' }, r.devices.map(d => h('li', {},
+      h('span', { class: 'device-ico' }, icon('monitor')),
+      h('div', { class: 'device-info' }, h('b', { text: 'جهاز ' + d.order }), h('span', { class: 'num muted', dir: 'ltr', text: d.label }), h('small', { class: 'muted', text: d.sessions ? 'جلسة مفتوحة · آخر دخول ' + date(d.lastSeen, true) : 'مفيش جلسة مفتوحة' })),
+      can('students.devices') ? confirmButton('حذف البصمة', 'outline small', async btn => {
+        busy(btn, true);
+        const x = await call('admin.deviceReset', { id: s.id, device: d.id });
+        busy(btn, false);
+        if (!x.ok) { alert(box, message(x.code)); return; }
+        alert(box, 'اتحذفت بصمة الجهاز ' + d.order + ' واتقفلت جلساته. الطالب يقدر يسجل جهاز جديد مكانه.', 'success');
+        reload();
+      }) : null))) : h('p', { class: 'empty', text: 'لسه مفيش أجهزة مسجلة للطالب ده. أول جهازين يدخل منهم هيتسجلوا تلقائيًا.' });
+    const tools = h('div', { class: 'toolbar' });
+    if (can('students.devices') && r.devices.length) tools.append(confirmButton('إعادة ضبط كل البصمات', 'danger small', async btn => {
+      busy(btn, true);
+      const x = await call('admin.deviceReset', { id: s.id });
+      busy(btn, false);
+      if (!x.ok) { alert(box, message(x.code)); return; }
+      alert(box, 'اتمسحت كل بصمات الطالب واتقفلت جلساته. يقدر يدخل من جهازين جداد.', 'success');
+      reload();
+    }));
+    if (can('students.logout')) tools.append(confirmButton('إنهاء كل الجلسات', 'outline small', async btn => {
+      busy(btn, true);
+      const x = await call('admin.studentLogout', { id: s.id });
+      busy(btn, false);
+      if (!x.ok) { alert(box, message(x.code)); return; }
+      alert(box, `تم إنهاء ${x.count} جلسة. البصمات زي ما هي، فالطالب يقدر يدخل تاني من نفس أجهزته بس.`, 'success');
+      reload();
+    }));
+    el.replaceChildren(head, list, tools);
+  }
+  function resetAll(what) {
+    const devices = what === 'devices';
+    const input = h('input', { dir: 'ltr', autocomplete: 'off', maxlength: 10 });
+    const box = note();
+    const go = h('button', { class: 'btn danger', type: 'button', onclick: async () => {
+      if (input.value.trim() !== 'RESET') { alert(box, message('confirm')); input.focus(); return; }
+      busy(go, true);
+      const x = await call('admin.studentsReset', { what, confirm: 'RESET' });
+      busy(go, false);
+      if (!x.ok) { alert(box, message(x.code)); return; }
+      alert(box, devices ? `اتمسحت بصمات ${x.count} طالب وكل الجلسات اتقفلت.` : `اتقفلت ${x.count} جلسة. البصمات زي ما هي.`, 'success');
+      go.disabled = true;
+    } }, icon(devices ? 'monitor' : 'logout'), devices ? 'إعادة ضبط البصمات' : 'إنهاء الجلسات');
+    openDialog(devices ? 'إعادة ضبط بصمات كل الطلاب' : 'إنهاء جلسات كل الطلاب', [h('p', { class: 'alert', 'data-type': 'warn', text: devices ? 'كل البصمات المسجلة هتتمسح وكل الطلاب هيخرجوا من أجهزتهم. بعدها كل طالب يقدر يسجل جهازين جداد.' : 'كل الطلاب هيخرجوا من أجهزتهم، لكن البصمات هتفضل زي ما هي، فكل طالب يرجع يدخل من نفس جهازيه بس.' }), field('اكتب RESET للتأكيد', input), box], [go]);
+    input.focus();
   }
 
   async function stages() {
@@ -517,7 +569,7 @@
         h('div', { class: 'form-grid' },
           field('رقم مستر إسلام', teacher, 'رقم واحد. سيبه فاضي لو مش عايز يظهر.'),
           field('أرقام الدعم العلمي', subject, 'لأسئلة الكيمياء والمادة. لحد 5 أرقام، كل رقم في سطر.'),
-          field('أرقام دعم المنصة', support, 'كل رقم في سطر. أول رقم هو الرقم الأساسي اللي بيظهر للطلاب الأول، واللي بعده أرقام إضافية بالترتيب. بتظهر في زرار الدعم في كل صفحات المنصة. لحد 5 أرقام.', true))),
+          field('أرقام دعم المنصة', support, 'كل رقم في سطر. أول رقم بيظهر للطلاب في المستطيل المميز، والباقي تحته بالترتيب. بتظهر في زرار الدعم في كل صفحات المنصة. لحد 5 أرقام.', true))),
       card('صفحة «عن المنصة» والسوشيال', 'بتظهر في صفحة «عن المنصة» وفي آخر كل صفحة.', null,
         h('div', { class: 'form-grid' }, field('نبذة عن المستر والمنصة', about, 'لحد 1500 حرف. كل فقرة في سطر.', true), ...socials.map(x => field(x.label, x.input)))));
   }
@@ -620,7 +672,7 @@
       const input = h('input', { dir: 'ltr', autocomplete: 'off' });
       const box = note();
       const go = h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (input.value !== f.confirm) { alert(box, message('confirm')); return; } await runFn(f, input.value, go); dlg.close(); } }, icon('play'), 'تشغيل');
-      openDialog(f.label, [h('p', { class: 'alert', text: 'العملية دي مش بترجع. كل حسابات الطلاب وجلساتهم هتتمسح.' }), field(`اكتب ${f.confirm} للتأكيد`, input), box], [go]);
+      openDialog(f.label, [h('p', { class: 'alert', text: f.warn || 'العملية دي مش بترجع.' }), field(`اكتب ${f.confirm} للتأكيد`, input), box], [go]);
     } }, icon('play'), 'تشغيل') : confirmButton('تشغيل', 'outline small', btn => runFn(f, '', btn))));
     setView(
       warn.length ? h('div', { class: 'list' }, warn.map(t => h('p', { class: 'alert', 'data-type': 'warn', text: t }))) : h('p', { class: 'alert', 'data-type': 'success', text: 'كل الفحوصات الأساسية سليمة.' }),

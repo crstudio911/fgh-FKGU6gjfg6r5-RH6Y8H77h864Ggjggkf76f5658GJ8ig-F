@@ -52,5 +52,81 @@ const Xlsx = (() => {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 8000);
   }
-  return { build, save, crc32 };
+  async function inflate(data) {
+    const stream = new Response(data).body.pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  function unzip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf), dec = new TextDecoder();
+    let end = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    if (end < 0) throw new Error('zip');
+    const files = new Map();
+    let p = dv.getUint32(end + 16, true);
+    for (let n = dv.getUint16(end + 10, true); n > 0; n--) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip');
+      const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+      const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      files.set(name, { method, data: u8.subarray(start, start + size) });
+      p += 46 + nl + xl + cl;
+    }
+    return async name => {
+      const f = files.get(name);
+      if (!f) return null;
+      if (f.method === 0) return dec.decode(f.data);
+      if (f.method === 8) return dec.decode(await inflate(f.data));
+      throw new Error('zip');
+    };
+  }
+  const xml = t => new DOMParser().parseFromString(t, 'application/xml');
+  const tags = (el, name) => [...el.getElementsByTagName(name)];
+  const colIndex = ref => { const m = /^([A-Z]+)/.exec(ref || ''); if (!m) return -1; let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  async function read(file) {
+    const get = unzip(await file.arrayBuffer());
+    const wbText = await get('xl/workbook.xml');
+    if (!wbText) throw new Error('xlsx');
+    const wb = xml(wbText);
+    const rels = new Map();
+    const relText = await get('xl/_rels/workbook.xml.rels');
+    if (relText) tags(xml(relText), 'Relationship').forEach(r => rels.set(r.getAttribute('Id'), r.getAttribute('Target') || ''));
+    const shared = [];
+    const sst = await get('xl/sharedStrings.xml');
+    if (sst) tags(xml(sst), 'si').forEach(si => shared.push(tags(si, 't').map(t => t.textContent).join('')));
+    const out = [];
+    const list = tags(wb, 'sheet');
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i];
+      const target = rels.get(s.getAttribute('r:id')) || 'worksheets/sheet' + (i + 1) + '.xml';
+      const path = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+      const text = await get(path);
+      if (!text) continue;
+      const rows = [];
+      tags(xml(text), 'row').forEach((row, ri) => {
+        const at = Number(row.getAttribute('r')) - 1;
+        const r = [];
+        let next = 0;
+        tags(row, 'c').forEach(c => {
+          const ci = colIndex(c.getAttribute('r'));
+          const col = ci === -1 ? next : ci;
+          next = col + 1;
+          const t = c.getAttribute('t') || 'n';
+          const v = tags(c, 'v')[0];
+          let val = '';
+          if (t === 'inlineStr') val = tags(c, 't').map(x => x.textContent).join('');
+          else if (t === 's') val = v ? shared[Number(v.textContent)] ?? '' : '';
+          else if (t === 'b') val = v ? v.textContent === '1' : '';
+          else if (t === 'str' || t === 'e') val = v ? v.textContent : '';
+          else val = v && v.textContent !== '' ? Number(v.textContent) : '';
+          r[col] = val;
+        });
+        for (let k = 0; k < r.length; k++) if (r[k] === undefined) r[k] = '';
+        rows[Number.isInteger(at) && at >= 0 ? at : ri] = r;
+      });
+      for (let k = 0; k < rows.length; k++) if (!rows[k]) rows[k] = [];
+      out.push({ name: s.getAttribute('name') || '', rows });
+    }
+    return out;
+  }
+  return { build, save, read, crc32 };
 })();
