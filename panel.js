@@ -5,7 +5,7 @@
   if (!token) { location.replace('index.html'); return; }
   const view = $('#view'), dlg = $('#dlg');
   let me = null;
-  const ACTION_LABELS = { login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات', 'data.save': 'تعديل بيانات بعد المراجعة', 'data.import': 'استبدال ورقة من Excel', 'student.devices': 'إعادة ضبط بصمات طالب', 'students.devices': 'إعادة ضبط بصمات كل الطلاب', 'students.sessions': 'إنهاء جلسات كل الطلاب' };
+  const ACTION_LABELS = { login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات', 'data.save': 'تعديل بيانات بعد المراجعة', 'data.import': 'استبدال ورقة من Excel', 'student.devices': 'إعادة ضبط بصمات طالب', 'students.devices': 'إعادة ضبط بصمات كل الطلاب', 'students.sessions': 'إنهاء جلسات كل الطلاب', 'views.grant': 'زيادة مشاهدات لطالب' };
   const SECTIONS = [
     { id: 'overview', title: 'نظرة عامة', icon: 'home', perm: '', keys: ['overview'], render: overview, prefetch: () => get('overview', () => call('admin.overview')) },
     { id: 'students', title: 'الطلاب', icon: 'users', perm: 'students.view', keys: ['students'], render: students, prefetch: () => get(studentsKey(), () => call('admin.students', { q: sq.q, status: sq.status, offset: sq.offset })) },
@@ -33,7 +33,7 @@
     'admin.stagesSave': ['stages', 'overview', 'content', 'notices', 'centers', 'students'], 'admin.noticesSave': ['notices'],
     'admin.courseSave': ['content', 'codes', 'overview', 'assess', 'media'], 'admin.courseDelete': ['content', 'codes', 'overview', 'assess', 'media'], 'admin.coursesOrder': ['content'],
     'admin.lectureSave': ['content', 'codes', 'assess', 'media'], 'admin.lectureDelete': ['content', 'codes', 'assess', 'media'],
-    'admin.centersSave': ['centers', 'content', 'students'], 'admin.uploadDone': ['media', 'content', 'assess'], 'admin.fileDelete': ['media', 'content', 'assess'],
+    'admin.centersSave': ['centers', 'content', 'students'], 'admin.uploadDone': ['media', 'content', 'assess'], 'admin.fileDelete': ['media', 'content', 'assess'], 'admin.grantViews': ['media', 'content'],
     'admin.codesCreate': ['codes'], 'admin.codeToggle': ['codes'], 'admin.eventsClear': ['events'], 'admin.unblock': ['blocks'],
     'admin.settingsSave': ['settings', 'overview', 'codes'], 'admin.staffSave': ['staff', 'overview'], 'admin.staffDelete': ['staff', 'overview'], 'admin.auditClear': ['overview'],
     'admin.run': ['health', 'overview', 'students', 'events', 'blocks'], 'admin.assessSave': ['assess', 'content', 'media'], 'admin.assessDelete': ['assess', 'content', 'media']
@@ -294,7 +294,7 @@
 
   async function deviceBox(el, s, box) {
     el.replaceChildren(h('p', { class: 'muted', text: 'جاري تحميل الأجهزة…' }));
-    const r = await get('devices:' + s.id, () => call('admin.studentDevices', { id: s.id }));
+    const r = await get('devices:' + s.id, () => call('admin.studentDevices', { id: s.id }), true);
     if (!el.isConnected) return;
     if (!r.ok) { el.replaceChildren(h('p', { class: 'alert', text: message(r.code) })); return; }
     const reload = () => { drop('devices'); deviceBox(el, s, box); };
@@ -310,7 +310,7 @@
         alert(box, 'اتحذفت بصمة الجهاز ' + d.order + ' واتقفلت جلساته. الطالب يقدر يسجل جهاز جديد مكانه.', 'success');
         reload();
       }) : null))) : h('p', { class: 'empty', text: 'لسه مفيش أجهزة مسجلة للطالب ده. أول جهازين يدخل منهم هيتسجلوا تلقائيًا.' });
-    const tools = h('div', { class: 'toolbar' });
+    const tools = h('div', { class: 'toolbar' }, h('button', { class: 'btn outline small', type: 'button', onclick: reload }, icon('refresh'), 'تحديث'));
     if (can('students.devices') && r.devices.length) tools.append(confirmButton('إعادة ضبط كل البصمات', 'danger small', async btn => {
       busy(btn, true);
       const x = await call('admin.deviceReset', { id: s.id });

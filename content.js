@@ -370,6 +370,60 @@ window.PanelContent = (() => {
     }
     reopen();
   }
+
+  async function viewsDialog(file) {
+    const box = note();
+    const body = h('div', { class: 'list' }, h('p', { class: 'muted', text: 'جاري تحميل الطلاب اللي خلصت مشاهداتهم…' }));
+    const search = h('input', { type: 'search', placeholder: 'بحث بالاسم أو رقم الطالب…', 'aria-label': 'بحث عن طالب' });
+    let usages = [];
+    function renderList() {
+      const q = search.value.trim().toLowerCase();
+      if (!usages.length) {
+        body.replaceChildren(h('p', { class: 'empty', text: 'الفيديو ده مش مربوط بمحاضرات بعدد مشاهدات محدود.' }));
+        return;
+      }
+      const sections = usages.map(u => {
+        const filtered = u.exhaustedUsers.filter(st => !q || st.name.toLowerCase().includes(q) || st.studentPhone.includes(q));
+        const rows = filtered.map(st => {
+          const extraInput = h('input', { type: 'number', min: 1, max: 50, value: '1', dir: 'ltr', class: 'views-input', 'aria-label': 'عدد المشاهدات الإضافية' });
+          const addBtn = h('button', { class: 'btn primary small', type: 'button', onclick: async () => {
+            const extra = Math.min(50, Math.max(1, parseInt(extraInput.value, 10) || 1));
+            busy(addBtn, true);
+            const res = await call('admin.grantViews', { userId: st.userId, lecture: u.lectureId, item: u.itemId, extra });
+            busy(addBtn, false);
+            if (!res.ok) { alert(box, message(res.code)); return; }
+            u.exhaustedUsers = u.exhaustedUsers.filter(x => x.userId !== st.userId);
+            alert(box, `تمت إضافة ${extra} مشاهدة للطالب ${st.name}.`, 'success');
+            renderList();
+          } }, icon('plus'), 'زود مشاهدات');
+          return [
+            h('div', {}, h('b', { text: st.name }), h('small', { class: 'muted', style: 'display:block', text: st.grade || '' })),
+            h('span', { class: 'num', dir: 'ltr', text: st.studentPhone }),
+            tone(st.used + ' / ' + st.maxViews, 'bad'),
+            h('div', { class: 'toolbar' }, extraInput, addBtn)
+          ];
+        });
+        return h('section', { class: 'center-card' },
+          h('div', { class: 'card-head' }, h('div', {}, h('h3', { text: u.lectureTitle + ' · ' + u.itemTitle }), h('small', { class: 'muted', text: `الحد الأقصى: ${u.maxViews} مشاهدات · المنتهية عندهم: ${u.exhaustedUsers.length}` }))),
+          rows.length ? grid(['الطالب', 'الرقم', 'المشاهدات', 'إضافة مشاهدات'], rows) : h('p', { class: 'empty', text: q ? 'مفيش نتائج مطابقة للبحث.' : 'مفيش طلاب خلصت مشاهداتهم هنا.' })
+        );
+      });
+      body.replaceChildren(...sections);
+    }
+    search.addEventListener('input', renderList);
+    openDialog('إدارة المشاهدات المنتهية · ' + file.name, [
+      h('p', { class: 'alert', 'data-type': 'info', text: 'هنا بيظهر فقط الطلاب اللي خلصت عندهم المشاهدات (0 متبقية). أي طالب لسه ليه مشاهدات مش هيظهر هنا.' }),
+      field('بحث', search),
+      box,
+      body
+    ], [h('button', { class: 'btn outline', type: 'button', onclick: () => dlg.close() }, 'إغلاق')]);
+    const res = await call('admin.fileViewers', { id: file.id });
+    if (!body.isConnected) return;
+    if (!res.ok) { body.replaceChildren(h('p', { class: 'alert', text: message(res.code) })); return; }
+    usages = res.usages || [];
+    renderList();
+  }
+
   let mediaQueue = null;
   async function media() {
     const r = await K.get('media', () => call('admin.media'));
@@ -387,7 +441,9 @@ window.PanelContent = (() => {
     function draw() {
       const list = r.files.filter(f => !kind.value || f.kind === kind.value);
       tableBox.replaceChildren(grid(['الملف', 'النوع', 'الحجم', 'مستخدم في', 'اترفع', ''], list.map(f => [h('b', { text: f.name }), tone(f.kind === 'video' ? 'فيديو' : 'PDF', f.kind === 'video' ? 'ok' : 'warn'), h('span', { class: 'num', text: MB(f.size) }), (used[f.id] || 0) ? used[f.id] + ' استخدام' : h('span', { class: 'muted', text: 'مش مستخدم' }), h('small', { text: date(f.createdAt, true) + (f.createdBy ? ' · ' + f.createdBy : '') }),
-        used[f.id] || !K.can('media.delete') ? '' : confirmButton('حذف', 'danger small', async btn => { busy(btn, true); const x = await call('admin.fileDelete', { id: f.id }); busy(btn, false); if (!x.ok) { alert(msg, message(x.code)); return; } r.files = x.files; K.put('media', { ...r, files: x.files }); draw(); })]), 'لسه مفيش ملفات مرفوعة.'));
+        h('div', { class: 'toolbar' },
+          f.kind === 'video' ? h('button', { class: 'btn outline small', type: 'button', onclick: () => viewsDialog(f) }, icon('eye'), 'المشاهدات المنتهية') : null,
+          used[f.id] || !K.can('media.delete') ? null : confirmButton('حذف', 'danger small', async btn => { busy(btn, true); const x = await call('admin.fileDelete', { id: f.id }); busy(btn, false); if (!x.ok) { alert(msg, message(x.code)); return; } r.files = x.files; K.put('media', { ...r, files: x.files }); draw(); }))]), 'لسه مفيش ملفات مرفوعة.'));
     }
     kind.addEventListener('change', draw);
     draw();
