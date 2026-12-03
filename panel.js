@@ -637,28 +637,85 @@
   }
 
   async function system() {
-    const r = await get('health', () => call('admin.health'));
+    const apis = Panel.apis ? Panel.apis() : [window.PANEL_CONFIG.api];
+    const [r, checks] = await Promise.all([
+      get('health', () => call('admin.health')),
+      Promise.all(apis.map(async (url, idx) => {
+        const t0 = Date.now();
+        const res = await api('admin.health', { token }, { serverIdx: idx, noFailover: true });
+        return { idx, origin: new URL(url).origin, ms: Date.now() - t0, res };
+      }))
+    ]);
     if (!r.ok) return failed(r, system);
+    const activeIdx = Panel.currentApiIndex ? Panel.currentApiIndex() : 0;
     const w = r.worker || {}, s = r.script || {};
     const yes = (v, a = 'موجود', b = 'ناقص') => tone(v ? a : b, v ? 'ok' : 'bad');
     const kv = pairs => h('dl', { class: 'kv' }, pairs.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', {}, v)]));
     const warn = [];
     if (w.version && s.version && w.version !== s.version) warn.push(`إصدار الوركر ${w.version} مختلف عن إصدار الشيت ${s.version}. ارفع آخر نسخة من الاتنين.`);
+    for (const c of checks) {
+      if (!c.res.ok) warn.push(`الخادم ${c.idx + 1} (${c.origin}) لا يستجيب حاليًا (${message(c.res.code)}).`);
+      else if (c.res.worker?.version && s.version && c.res.worker.version !== s.version) warn.push(`إصدار الخادم ${c.idx + 1} (${c.res.worker.version}) مختلف عن إصدار الشيت ${s.version}.`);
+    }
     if (!s.properties?.IMG_API) warn.push('مفتاح IMG-API مش موجود؛ تسجيل الطلاب الجدد هيفشل في رفع الصورة.');
     const missing = (s.sheets || []).filter(x => !x.exists || x.missing.length);
     if (missing.length) warn.push('في أوراق أو أعمدة ناقصة. شغّل دالة «تحديث أعمدة الشيت».');
     if (!s.properties?.OTP_API || !s.properties?.OTP_FROM) warn.push('OTP-API-1 أو OTP-FROM مش موجودين في Script Properties؛ «نسيت كلمة المرور» مش هتقدر تبعت الكود على البريد.');
     if (!w.env?.SITE_URL) warn.push('SITE_URL مش متضاف في الوركر، ففحص ملفات الموقع مش هيشتغل.');
     const sheets = grid(['الورقة', 'الحالة', 'الصفوف', 'الأعمدة'], (s.sheets || []).map(x => [h('span', { class: 'num', text: x.name }), yes(x.exists), num(x.rows), x.missing.length ? h('small', { class: 'num', text: 'ناقص: ' + x.missing.join(', ') }) : tone('كاملة', 'ok')]));
+    const dualBox = h('div', { class: 'list' });
+    const renderDual = list => grid(['الخادم', 'الرابط', 'الحالة', 'الإصدار', 'الزمن', 'الدور'], list.map(c => [
+      `Worker ${c.idx + 1}`,
+      h('small', { class: 'num', text: c.origin }),
+      c.res.ok ? tone('شغال', 'ok') : tone(message(c.res.code), 'bad'),
+      num(c.res.worker?.version || '—'),
+      num(c.ms + ' ms'),
+      c.idx === (Panel.currentApiIndex ? Panel.currentApiIndex() : 0) ? tone('النشط حاليًا', 'ok') : tone('احتياطي جاهز', '')
+    ]));
+    dualBox.replaceChildren(renderDual(checks));
+    const dualBtn = h('button', { class: 'btn outline', type: 'button', onclick: async () => {
+      busy(dualBtn, true);
+      const fresh = await Promise.all(apis.map(async (url, idx) => {
+        const t0 = Date.now();
+        const res = await api('admin.health', { token }, { serverIdx: idx, noFailover: true });
+        return { idx, origin: new URL(url).origin, ms: Date.now() - t0, res };
+      }));
+      const bothOk = fresh.every(c => c.res.ok);
+      const sameVer = fresh.every(c => !c.res.ok || c.res.worker?.version === s.version);
+      let switchOk = false;
+      if (apis.length > 1) {
+        const prev = Panel.currentApiIndex();
+        const alt = (prev + 1) % apis.length;
+        Panel.setApiIndex(alt);
+        const testAlt = await call('admin.health');
+        Panel.setApiIndex(prev);
+        switchOk = !!testAlt.ok;
+      }
+      busy(dualBtn, false);
+      const msg = bothOk && sameVer && (apis.length < 2 || switchOk)
+        ? 'السيرفران يعملان بكفاءة والتبديل الذكي وتطابق الإصدارات سليمان 100%.'
+        : !bothOk ? 'أحد السيرفرين لا يستجيب — التبديل الذكي سيوجه الطلبات تلقائيًا للسيرفر الشغال.'
+        : !sameVer ? 'يوجد اختلاف في الإصدار بين السيرفرين والشيت — ارفع آخر نسخة من worker.js على السيرفرين.'
+        : 'تعذر التحقق من التبديل الذكي.';
+      dualBox.replaceChildren(h('p', { class: 'alert', 'data-type': bothOk && sameVer && (apis.length < 2 || switchOk) ? 'success' : 'warn', text: msg }), renderDual(fresh));
+    } }, icon('server'), 'فحص السيرفرين والتبديل الذكي');
     const filesBox = h('div', { class: 'list' });
     const filesBtn = h('button', { class: 'btn outline', type: 'button', onclick: async () => {
       busy(filesBtn, true);
-      const x = await call('admin.files');
+      let offset = 0, all = [], meta = null, err = null;
+      while (true) {
+        const x = await call('admin.files', { offset, limit: 30 });
+        if (!x.ok) { err = x; break; }
+        meta = x;
+        all.push(...(x.files || []));
+        if (!x.files?.length || !x.total || all.length >= x.total) break;
+        offset += x.files.length;
+      }
       busy(filesBtn, false);
-      if (!x.ok) { filesBox.replaceChildren(h('p', { class: 'alert', text: message(x.code) })); return; }
-      const good = x.files.filter(f => f.status >= 200 && f.status < 300).length;
-      const size = x.files.reduce((a, f) => a + f.bytes, 0);
-      filesBox.replaceChildren(h('p', { class: 'alert', 'data-type': good === x.files.length ? 'success' : 'warn', text: `${good} من ${x.files.length} ملف شغال · الحجم ${(size / 1024).toFixed(0)} KB · ${x.site}${x.source === 'scan/files.js' ? ' · من القائمة البديلة files.js' : ''}` }), grid(['الملف', 'الحالة', 'الحجم', 'النوع', 'الزمن'], x.files.map(f => [h('span', { class: 'num', text: f.path }), tone(String(f.status || 'خطأ'), f.status >= 200 && f.status < 300 ? 'ok' : 'bad'), num((f.bytes / 1024).toFixed(1) + ' KB'), h('small', { class: 'num', text: f.type || '—' }), num(f.ms + ' ms')])));
+      if (err) { filesBox.replaceChildren(h('p', { class: 'alert', text: message(err.code) })); return; }
+      const good = all.filter(f => f.status >= 200 && f.status < 300).length;
+      const size = all.reduce((a, f) => a + f.bytes, 0);
+      filesBox.replaceChildren(h('p', { class: 'alert', 'data-type': good === all.length ? 'success' : 'warn', text: `${good} من ${all.length} ملف شغال · الحجم ${(size / 1024).toFixed(0)} KB · ${meta.site}${meta.source === 'scan/files.js' ? ' · من القائمة البديلة files.js' : ''}` }), grid(['الملف', 'الحالة', 'الحجم', 'النوع', 'الزمن'], all.map(f => [h('span', { class: 'num', text: f.path }), tone(String(f.status || 'خطأ'), f.status >= 200 && f.status < 300 ? 'ok' : 'bad'), num((f.bytes / 1024).toFixed(1) + ' KB'), h('small', { class: 'num', text: f.type || '—' }), num(f.ms + ' ms')])));
     } }, icon('file'), 'فحص ملفات الموقع');
     const fnBox = note();
     const fns = (s.functions || []).filter(f => !f.developer || me.role === 'developer');
@@ -677,12 +734,13 @@
     setView(
       warn.length ? h('div', { class: 'list' }, warn.map(t => h('p', { class: 'alert', 'data-type': 'warn', text: t }))) : h('p', { class: 'alert', 'data-type': 'success', text: 'كل الفحوصات الأساسية سليمة.' }),
       h('div', { class: 'grid-2' },
-        card('Cloudflare Worker', 'السيرفر اللي بيستقبل طلبات الموقع واللوحة.', null,
+        card('Cloudflare Worker', `السيرفر النشط حاليًا (Worker ${activeIdx + 1}) اللي بيستقبل طلبات الموقع واللوحة.`, null,
           kv([['الإصدار', num(w.version)], ['زمن الرد من الشيت', num((w.ms ?? '—') + ' ms')], ['مركز البيانات', num(w.colo || '—')], ['SEC', yes(w.env?.SEC)], ['SCRIPT_URL', yes(w.env?.SCRIPT_URL)], ['SITE_URL', yes(w.env?.SITE_URL)], ['روابط الموقع ALLOW', h('small', { class: 'num', text: (w.origins?.site || []).join(' · ') || '—' })], ['روابط اللوحة PANEL', h('small', { class: 'num', text: (w.origins?.panel || []).join(' · ') || '—' })]])),
         card('Google Apps Script', 'قاعدة البيانات على Google Sheets.', null,
           kv([['الإصدار', num(s.version)], ['الشيت', s.spreadsheet || '—'], ['المنطقة الزمنية', num(s.timezone)], ['وقت الخادم', date(s.time, true)], ['SEC', yes(s.properties?.SEC)], ['IMG-API', yes(s.properties?.IMG_API)], ['OTP-API-1', yes(s.properties?.OTP_API)], ['OTP-FROM', yes(s.properties?.OTP_FROM)], ['مفاتيح Drive', yes(s.properties?.DRIVE_EMAIL && s.properties?.DRIVE_KEY, s.properties?.DRIVE_JSON ? 'من ملف JSON' : 'موجودة')], ['فولدر Drive', yes(s.properties?.DRIVE_FOLDER)], ['حساب المطور', yes(s.developer)], ['جلسات طلاب منتهية', num(s.expiredSessions)], ['جلسات لوحة منتهية', num(s.expiredStaffSessions)], ['زمن التنفيذ', num(s.ms + ' ms')]]))),
+      card('فحص السيرفرين والتبديل الذكي', 'مراقبة حالة خادمي Cloudflare والتأكد من جاهزية التبديل التلقائي.', dualBtn, dualBox),
       card('أوراق الشيت', (s.extra || []).length ? 'أوراق إضافية مش مستخدمة: ' + s.extra.join('، ') : 'كل الأوراق المطلوبة وأعمدتها.', null, sheets),
-      card('ملفات الموقع', 'بيفحص كل ملف في files.json على رابط الموقع المنشور.', filesBtn, filesBox),
+      card('ملفات الموقع', 'بيفحص كل ملف في files.json على رابط الموقع المنشور (على دفعات آمنة).', filesBtn, filesBox),
       can('system.run') ? card('تشغيل الدوال', 'دوال صيانة آمنة على الشيت. كل تشغيل بيتسجل في السجل.', null, fnBox, h('div', { class: 'list' }, fnRows)) : null
     );
   }

@@ -182,5 +182,5 @@ const Panel = (() => {
   function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle('loading', on); btn.setAttribute('aria-busy', String(on)); }
   function alert(el, text, type = 'error') { el.textContent = text || ''; el.dataset.type = type; el.hidden = !text; }
   const workerOrigin = idx => new URL(APIS[typeof idx === 'number' && idx >= 0 && idx < APIS.length ? idx : apiIdx]).origin;
-  return { workerOrigin, api, h, icon, date, pill, busy, alert, message: c => messages[c] || messages.server, PERM_LABELS, GROUP_LABELS, ROLE_LABELS, token: session.get, setToken: session.set, clearToken: session.del };
+  return { workerOrigin, apis: () => APIS.slice(), currentApiIndex: () => apiIdx, setApiIndex: setApiIdx, api, h, icon, date, pill, busy, alert, message: c => messages[c] || messages.server, PERM_LABELS, GROUP_LABELS, ROLE_LABELS, token: session.get, setToken: session.set, clearToken: session.del };
 })();
