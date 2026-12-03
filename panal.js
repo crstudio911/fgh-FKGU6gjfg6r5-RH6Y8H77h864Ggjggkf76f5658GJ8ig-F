@@ -1,5 +1,9 @@
 window.PANEL_CONFIG = Object.freeze({
   api: 'https://smartchemistry.mahmoudmomajeed.workers.dev/api',
+  apis: Object.freeze([
+    'https://smartchemistry.mahmoudmomajeed.workers.dev/api',
+    'https://api-2-worker.abdoo-qovox-222.workers.dev/api'
+  ]),
   site: 'https://smart-chemistry.pages.dev'
 });
 const Panel = (() => {
@@ -108,21 +112,45 @@ const Panel = (() => {
     applyTheme(t);
     local.set(THEME, t);
   });
-  async function api(action, payload = {}) {
+  const APIS = window.PANEL_CONFIG.apis;
+  let apiIdx = (() => { try { const v = Number(sessionStorage.getItem('sc-panel-api')); return Number.isInteger(v) && v >= 0 && v < APIS.length ? v : 0; } catch { return 0; } })();
+  function setApiIdx(idx) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= APIS.length || idx === apiIdx) return;
+    apiIdx = idx;
+    try { sessionStorage.setItem('sc-panel-api', String(idx)); } catch {}
+  }
+  async function apiOnce(idx, action, payload) {
     let res;
     try {
-      res = await fetch(window.PANEL_CONFIG.api, {
+      res = await fetch(APIS[idx], {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...payload }),
         credentials: 'omit',
         signal: AbortSignal.timeout(60000)
       });
-    } catch { return { ok: false, code: 'network' }; }
+    } catch { return { ok: false, code: 'network', _retry: true }; }
     try {
       const data = await res.json();
-      return data && typeof data.ok === 'boolean' ? data : { ok: false, code: 'server' };
-    } catch { return { ok: false, code: res.status === 403 ? 'forbidden' : 'server' }; }
+      if (!data || typeof data.ok !== 'boolean') return { ok: false, code: 'server', _retry: true };
+      if (res.status >= 500 || res.status === 429 || data.code === 'server' || data.code === 'slow') data._retry = true;
+      data._serverIdx = idx;
+      return data;
+    } catch { return { ok: false, code: res.status === 403 ? 'forbidden' : 'server', _retry: res.status >= 500 || res.status === 429 }; }
+  }
+  async function api(action, payload = {}, opts = {}) {
+    const idx = typeof opts.serverIdx === 'number' && opts.serverIdx >= 0 && opts.serverIdx < APIS.length ? opts.serverIdx : apiIdx;
+    let data = await apiOnce(idx, action, payload);
+    if (data._retry && !opts.noFailover && APIS.length > 1) {
+      const alt = (idx + 1) % APIS.length;
+      const altData = await apiOnce(alt, action, payload);
+      if (!altData._retry || (altData.code !== 'network' && data.code === 'network')) {
+        data = altData;
+        setApiIdx(alt);
+      }
+    }
+    delete data._retry;
+    return data;
   }
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
@@ -153,6 +181,6 @@ const Panel = (() => {
   function pill(status) { const s = STATUS[status] || [status || '—', '']; return h('span', { class: 'pill', 'data-tone': s[1], text: s[0] }); }
   function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle('loading', on); btn.setAttribute('aria-busy', String(on)); }
   function alert(el, text, type = 'error') { el.textContent = text || ''; el.dataset.type = type; el.hidden = !text; }
-  const workerOrigin = () => new URL(window.PANEL_CONFIG.api).origin;
+  const workerOrigin = idx => new URL(APIS[typeof idx === 'number' && idx >= 0 && idx < APIS.length ? idx : apiIdx]).origin;
   return { workerOrigin, api, h, icon, date, pill, busy, alert, message: c => messages[c] || messages.server, PERM_LABELS, GROUP_LABELS, ROLE_LABELS, token: session.get, setToken: session.set, clearToken: session.del };
 })();

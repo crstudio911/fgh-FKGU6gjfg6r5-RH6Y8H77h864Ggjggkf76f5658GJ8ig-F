@@ -29,8 +29,8 @@ window.PanelContent = (() => {
     if (kind === 'pdf') return 'application/pdf';
     return { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', m4v: 'video/x-m4v' }[ext] || 'video/mp4';
   }
-  async function put(url, blob, range, ticket) {
-    const r = await fetch(Panel.workerOrigin() + '/upload', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Url': url, 'X-Range': range, 'X-Upload-Ticket': ticket }, body: blob, credentials: 'omit' });
+  async function put(url, blob, range, ticket, origin) {
+    const r = await fetch((origin || Panel.workerOrigin()) + '/upload', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Url': url, 'X-Range': range, 'X-Upload-Ticket': ticket }, body: blob, credentials: 'omit' });
     try { return await r.json(); } catch { return { ok: false, code: 'server' }; }
   }
   const fail = (code, detail) => Object.assign(new Error(code), { detail: String(detail || '').slice(0, 160) });
@@ -40,20 +40,21 @@ window.PanelContent = (() => {
     if (kind === 'pdf' && mime !== 'application/pdf') throw new Error('validation');
     const start = await call('admin.uploadStart', { kind, name: file.name.replace(/\.[^.]+$/, '') || file.name, size: file.size, mime });
     if (!start.ok) throw fail(start.code, start.detail);
+    const uploadOrigin = Panel.workerOrigin(start._serverIdx);
     const size = file.size, chunk = start.chunk || 8388608;
     let offset = 0, fails = 0, id = '';
     onProgress(0);
     while (!id) {
       const end = Math.min(offset + chunk, size) - 1;
       let r;
-      try { r = await put(start.upload, file.slice(offset, end + 1), 'bytes ' + offset + '-' + end + '/' + size, start.uploadTicket); } catch { r = { ok: false, code: 'network' }; }
+      try { r = await put(start.upload, file.slice(offset, end + 1), 'bytes ' + offset + '-' + end + '/' + size, start.uploadTicket, uploadOrigin); } catch { r = { ok: false, code: 'network' }; }
       if (r.ok && r.done) { id = r.id; break; }
       if (r.ok) { offset = r.next || end + 1; fails = 0; onProgress(offset / size); continue; }
       if (r.code === 'upload_expired' || r.code === 'validation') throw fail(r.code, r.status ? 'chunk ' + r.status : '');
       if (++fails > 6) throw fail(r.code || 'network', r.status ? 'chunk ' + r.status : '');
       await sleep(1500 * fails);
       try {
-        const q = await put(start.upload, null, 'bytes */' + size, start.uploadTicket);
+        const q = await put(start.upload, null, 'bytes */' + size, start.uploadTicket, uploadOrigin);
         if (q.ok && q.done) { id = q.id; break; }
         if (q.ok) { offset = q.next || 0; onProgress(offset / size); }
       } catch {}
