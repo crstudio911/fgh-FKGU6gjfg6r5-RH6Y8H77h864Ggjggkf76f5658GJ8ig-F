@@ -1,6 +1,6 @@
 (() => {
   const $ = s => document.querySelector(s);
-  if (Panel.token()) location.replace('panel.html');
+  Panel.ready.then(() => { if (Panel.token()) location.replace('panel.html'); });
   const box = $('#login-alert');
   const notice = new URLSearchParams(location.search).get('notice');
   if (notice) Panel.alert(box, notice === 'logout' ? 'تم تسجيل الخروج.' : Panel.message(notice), notice === 'logout' ? 'success' : 'error');
@@ -20,7 +20,7 @@
     const r = await Panel.api('admin.login', { username, password });
     Panel.busy(btn, false);
     if (!r.ok || !r.token) { Panel.alert(box, Panel.message(r.code)); $('#password').select(); return; }
-    Panel.setToken(r.token);
+    await Panel.setToken(r.token);
     location.replace('panel.html');
   });
 })();

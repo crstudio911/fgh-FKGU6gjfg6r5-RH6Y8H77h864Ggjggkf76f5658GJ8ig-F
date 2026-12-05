@@ -1,4 +1,5 @@
-(() => {
+(async () => {
+  await Panel.ready;
   const { api, h, icon, date, pill, busy, alert, message, PERM_LABELS, GROUP_LABELS, ROLE_LABELS } = Panel;
   const $ = s => document.querySelector(s);
   const token = Panel.token();
@@ -53,7 +54,7 @@
   const can = p => !p || me.role === 'developer' || (Array.isArray(p) ? p.some(x => me.permissions.includes(x)) : me.permissions.includes(p));
   async function call(action, payload = {}) {
     const r = await api(action, { token, ...payload });
-    if (!r.ok && (r.code === 'session' || r.code === 'disabled')) { Panel.clearToken(); location.replace('index.html?notice=' + r.code); }
+    if (!r.ok && (r.code === 'session' || r.code === 'disabled')) { await Panel.clearToken(); location.replace('index.html?notice=' + r.code); }
     if (r.ok && WRITES[action]) drop(...WRITES[action], 'audit', 'data');
     else if (r.ok && /^admin\.(studentPassword|password|codesCreate|uploadStart)$/.test(action)) drop('audit', 'data');
     return r;
@@ -768,7 +769,7 @@
   $('#logout').addEventListener('click', async e => {
     busy(e.currentTarget, true);
     await api('admin.logout', { token });
-    Panel.clearToken();
+    await Panel.clearToken();
     location.replace('index.html?notice=logout');
   });
   const start = async () => {
