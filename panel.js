@@ -5,7 +5,7 @@
   if (!token) { location.replace('index.html'); return; }
   const view = $('#view'), dlg = $('#dlg');
   let me = null;
-  const ACTION_LABELS = { login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'community.postSave': 'تعديل منشور في المجتمع', 'community.postDelete': 'حذف منشور من المجتمع', 'community.commentSave': 'تعديل تعليق في المجتمع', 'community.commentDelete': 'حذف تعليق من المجتمع', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات', 'data.save': 'تعديل بيانات بعد المراجعة', 'data.import': 'استبدال ورقة من Excel', 'student.devices': 'إعادة ضبط بصمات طالب', 'students.devices': 'إعادة ضبط بصمات كل الطلاب', 'students.sessions': 'إنهاء جلسات كل الطلاب', 'views.grant': 'زيادة مشاهدات لطالب' };
+  const ACTION_LABELS = { 'totp.enable': 'تفعيل التحقق بخطوتين', 'totp.disable': 'إيقاف التحقق بخطوتين', 'totp.reset': 'إعادة ضبط التحقق بخطوتين لحساب', login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'community.postSave': 'تعديل منشور في المجتمع', 'community.postDelete': 'حذف منشور من المجتمع', 'community.commentSave': 'تعديل تعليق في المجتمع', 'community.commentDelete': 'حذف تعليق من المجتمع', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات', 'data.save': 'تعديل بيانات بعد المراجعة', 'data.import': 'استبدال ورقة من Excel', 'student.devices': 'إعادة ضبط بصمات طالب', 'students.devices': 'إعادة ضبط بصمات كل الطلاب', 'students.sessions': 'إنهاء جلسات كل الطلاب', 'views.grant': 'زيادة مشاهدات لطالب' };
   const SECTIONS = [
     { id: 'overview', title: 'نظرة عامة', icon: 'home', perm: '', keys: ['overview'], render: overview, prefetch: () => get('overview', () => call('admin.overview')) },
     { id: 'students', title: 'الطلاب', icon: 'users', perm: 'students.view', keys: ['students'], render: students, prefetch: () => get(studentsKey(), () => call('admin.students', { q: sq.q, status: sq.status, offset: sq.offset })) },
@@ -36,7 +36,7 @@
     'admin.lectureSave': ['content', 'codes', 'assess', 'media'], 'admin.lectureDelete': ['content', 'codes', 'assess', 'media'],
     'admin.centersSave': ['centers', 'content', 'students'], 'admin.uploadDone': ['media', 'content', 'assess'], 'admin.fileDelete': ['media', 'content', 'assess'], 'admin.grantViews': ['media', 'content'],
     'admin.codesCreate': ['codes'], 'admin.codeToggle': ['codes'], 'admin.eventsClear': ['events'], 'admin.unblock': ['blocks'],
-    'admin.settingsSave': ['settings', 'overview', 'codes'], 'admin.staffSave': ['staff', 'overview'], 'admin.staffDelete': ['staff', 'overview'], 'admin.auditClear': ['overview'],
+    'admin.settingsSave': ['settings', 'overview', 'codes'], 'admin.staffSave': ['staff', 'overview'], 'admin.staffDelete': ['staff', 'overview'], 'admin.totpReset': ['staff'], 'admin.auditClear': ['overview'],
     'admin.run': ['health', 'overview', 'students', 'events', 'blocks'], 'admin.assessSave': ['assess', 'content', 'media'], 'admin.assessDelete': ['assess', 'content', 'media']
   };
   function drop(...prefixes) { for (const k of [...store.keys()]) if (prefixes.some(p => k === p || k.startsWith(p + ':'))) { store.delete(k); stamps.delete(k); } }
@@ -579,7 +579,7 @@
   async function staff(data) {
     const r = data && data.staff ? put('staff', data) : await get('staff', () => call('admin.staff'));
     if (!r.ok) return failed(r, staff);
-    const rows = r.staff.map(a => [h('div', {}, h('b', { text: a.name }), h('div', { class: 'num muted', text: a.username })), h('span', { class: 'role', 'data-role': a.role, text: ROLE_LABELS[a.role] }), pill(a.status), h('small', { text: a.permissions.length ? a.permissions.length + ' صلاحية: ' + a.permissions.slice(0, 4).map(p => PERM_LABELS[p] || p).join('، ') + (a.permissions.length > 4 ? '…' : '') : 'بدون صلاحيات' }), date(a.lastLogin, true), a.createdByName || '—', h('button', { class: 'btn outline small', type: 'button', onclick: () => staffDialog(a, r) }, icon('edit'), 'تعديل')]);
+    const rows = r.staff.map(a => [h('div', {}, h('b', { text: a.name }), h('div', { class: 'num muted', text: a.username + (a.totp ? ' · 2FA' : '') })), h('span', { class: 'role', 'data-role': a.role, text: ROLE_LABELS[a.role] }), pill(a.status), h('small', { text: a.permissions.length ? a.permissions.length + ' صلاحية: ' + a.permissions.slice(0, 4).map(p => PERM_LABELS[p] || p).join('، ') + (a.permissions.length > 4 ? '…' : '') : 'بدون صلاحيات' }), date(a.lastLogin, true), a.createdByName || '—', h('button', { class: 'btn outline small', type: 'button', onclick: () => staffDialog(a, r) }, icon('edit'), 'تعديل')]);
     const add = r.roles.length ? h('button', { class: 'btn primary', type: 'button', onclick: () => staffDialog(null, r) }, icon('plus'), 'حساب جديد') : null;
     const sub = me.role === 'developer' ? 'المطور بيملك كل الصلاحيات، وبيقدر ينشئ ملاك وموظفين ويدي أي صلاحية.' : 'تقدر تنشئ موظفين وتديهم من صلاحياتك بس، وبتشوف الحسابات اللي أنت عملتها.';
     setView(card('الحسابات والصلاحيات', sub, add, grid(['الحساب', 'الدور', 'الحالة', 'الصلاحيات', 'آخر دخول', 'أنشأه', ''], rows, 'لسه مفيش حسابات.')));
@@ -612,7 +612,7 @@
     const save = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
       const payload = { id: a ? a.id : '', name: f.name.value.trim(), username: f.username.value.trim().toLowerCase(), role: f.role.value, status: f.status.value, password: f.password.value, permissions: perms.filter(x => x.box.checked).map(x => x.p) };
       if (payload.name.length < 2 || !/^[a-z0-9_.]{3,32}$/.test(payload.username)) { alert(box, 'اكتب اسم واسم مستخدم صحيح.'); return; }
-      if ((!a || payload.password) && !/^[\x21-\x7E]{6,64}$/.test(payload.password)) { alert(box, 'كلمة المرور من 6 لـ 64 حرف إنجليزي أو رقم أو رمز، من غير مسافات.'); return; }
+      if ((!a || payload.password) && !/^(?=.*[A-Za-z])(?=.*[0-9])[\x21-\x7E]{10,64}$/.test(payload.password)) { alert(box, message('weak_password')); return; }
       busy(save, true);
       const x = await call('admin.staffSave', payload);
       busy(save, false);
@@ -626,7 +626,14 @@
       if (!x.ok) { alert(box, message(x.code)); return; }
       dlg.close(); staff(x);
     }) : null;
-    openDialog(a ? 'تعديل ' + a.name : 'حساب جديد', body, [save, h('span', { class: 'spacer' }), del].filter(Boolean));
+    const reset2fa = a && a.totp ? confirmButton('إلغاء تحقق 2FA', 'outline', async btn => {
+      busy(btn, true);
+      const x = await call('admin.totpReset', { id: a.id });
+      busy(btn, false);
+      if (!x.ok) { alert(box, message(x.code)); return; }
+      dlg.close(); staff(x);
+    }) : null;
+    openDialog(a ? 'تعديل ' + a.name : 'حساب جديد', body, [save, h('span', { class: 'spacer' }), reset2fa, del].filter(Boolean));
   }
 
   async function audit() {
@@ -660,6 +667,7 @@
       else if (c.res.worker?.version && s.version && c.res.worker.version !== s.version) warn.push(`إصدار الخادم ${c.idx + 1} (${c.res.worker.version}) مختلف عن إصدار الشيت ${s.version}.`);
     }
     if (!s.properties?.IMG_API) warn.push('مفتاح IMG-API مش موجود؛ تسجيل الطلاب الجدد هيفشل في رفع الصورة.');
+    if (s.properties?.IMG_API && !s.properties?.IMG_API_2) warn.push('مفتاح IMG-API-2 (الاحتياطي) مش موجود؛ لو المفتاح الأول وقع رفع الصور هيفشل.');
     const missing = (s.sheets || []).filter(x => !x.exists || x.missing.length);
     if (missing.length) warn.push('في أوراق أو أعمدة ناقصة. شغّل دالة «تحديث أعمدة الشيت».');
     if (!s.properties?.OTP_API || !s.properties?.OTP_FROM) warn.push('OTP-API-1 أو OTP-FROM مش موجودين في Script Properties؛ «نسيت كلمة المرور» مش هتقدر تبعت الكود على البريد.');
@@ -739,7 +747,7 @@
         card('Cloudflare Worker', `السيرفر النشط حاليًا (Worker ${activeIdx + 1}) اللي بيستقبل طلبات الموقع واللوحة.`, null,
           kv([['الإصدار', num(w.version)], ['زمن الرد من الشيت', num((w.ms ?? '—') + ' ms')], ['مركز البيانات', num(w.colo || '—')], ['SEC', yes(w.env?.SEC)], ['SCRIPT_URL', yes(w.env?.SCRIPT_URL)], ['SITE_URL', yes(w.env?.SITE_URL)], ['روابط الموقع ALLOW', h('small', { class: 'num', text: (w.origins?.site || []).join(' · ') || '—' })], ['روابط اللوحة PANEL', h('small', { class: 'num', text: (w.origins?.panel || []).join(' · ') || '—' })]])),
         card('Google Apps Script', 'قاعدة البيانات على Google Sheets.', null,
-          kv([['الإصدار', num(s.version)], ['الشيت', s.spreadsheet || '—'], ['المنطقة الزمنية', num(s.timezone)], ['وقت الخادم', date(s.time, true)], ['SEC', yes(s.properties?.SEC)], ['IMG-API', yes(s.properties?.IMG_API)], ['OTP-API-1', yes(s.properties?.OTP_API)], ['OTP-FROM', yes(s.properties?.OTP_FROM)], ['مفاتيح Drive', yes(s.properties?.DRIVE_EMAIL && s.properties?.DRIVE_KEY, s.properties?.DRIVE_JSON ? 'من ملف JSON' : 'موجودة')], ['فولدر Drive', yes(s.properties?.DRIVE_FOLDER)], ['حساب المطور', yes(s.developer)], ['جلسات طلاب منتهية', num(s.expiredSessions)], ['جلسات لوحة منتهية', num(s.expiredStaffSessions)], ['زمن التنفيذ', num(s.ms + ' ms')]]))),
+          kv([['الإصدار', num(s.version)], ['الشيت', s.spreadsheet || '—'], ['المنطقة الزمنية', num(s.timezone)], ['وقت الخادم', date(s.time, true)], ['SEC', yes(s.properties?.SEC)], ['IMG-API', yes(s.properties?.IMG_API)], ['IMG-API-2', yes(s.properties?.IMG_API_2)], ['OTP-API-1', yes(s.properties?.OTP_API)], ['OTP-FROM', yes(s.properties?.OTP_FROM)], ['مفاتيح Drive', yes(s.properties?.DRIVE_EMAIL && s.properties?.DRIVE_KEY, s.properties?.DRIVE_JSON ? 'من ملف JSON' : 'موجودة')], ['فولدر Drive', yes(s.properties?.DRIVE_FOLDER)], ['حساب المطور', yes(s.developer)], ['جلسات طلاب منتهية', num(s.expiredSessions)], ['جلسات لوحة منتهية', num(s.expiredStaffSessions)], ['زمن التنفيذ', num(s.ms + ' ms')]]))),
       card('فحص السيرفرين والتبديل الذكي', 'مراقبة حالة خادمي Cloudflare والتأكد من جاهزية التبديل التلقائي.', dualBtn, dualBox),
       card('أوراق الشيت', (s.extra || []).length ? 'أوراق إضافية مش مستخدمة: ' + s.extra.join('، ') : 'كل الأوراق المطلوبة وأعمدتها.', null, sheets),
       card('ملفات الموقع', 'بيفحص كل ملف في files.json على رابط الموقع المنشور (على دفعات آمنة).', filesBtn, filesBox),
@@ -753,7 +761,7 @@
     const again = h('input', { type: 'password', dir: 'ltr', autocomplete: 'new-password', maxlength: 64 });
     const msg = note();
     const save = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-      if (!/^[\x21-\x7E]{6,64}$/.test(next.value)) { alert(msg, 'كلمة المرور الجديدة من 6 لـ 64 حرف إنجليزي أو رقم أو رمز.'); return; }
+      if (!/^(?=.*[A-Za-z])(?=.*[0-9])[\x21-\x7E]{10,64}$/.test(next.value)) { alert(msg, message('weak_password')); return; }
       if (next.value !== again.value) { alert(msg, 'تأكيد كلمة المرور مش مطابق.'); return; }
       busy(save, true);
       const x = await call('admin.password', { current: cur.value, next: next.value });
@@ -762,9 +770,55 @@
       alert(msg, x.ok ? 'تم تغيير كلمة المرور، وكل الأجهزة التانية اتخرجت.' : message(x.code), x.ok ? 'success' : 'error');
     } }, icon('key'), 'تغيير كلمة المرور');
     const perms = me.role === 'developer' ? 'كل الصلاحيات' : (me.permissions.map(p => PERM_LABELS[p]).join('، ') || 'بدون صلاحيات');
+    const twofa = (() => {
+      const box = note();
+      const wrap = h('div', { class: 'stack' });
+      const pwd = h('input', { type: 'password', dir: 'ltr', autocomplete: 'current-password', maxlength: 64 });
+      const code = h('input', { dir: 'ltr', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '000000' });
+      const draw = () => {
+        pwd.value = ''; code.value = '';
+        if (me.totp) {
+          const off = h('button', { class: 'btn danger', type: 'button', onclick: async () => {
+            if (!pwd.value || !/^[0-9]{6}$/.test(code.value.trim())) { alert(box, 'اكتب كلمة المرور وكود التحقق الحالي.'); return; }
+            busy(off, true);
+            const x = await call('admin.totpDisable', { current: pwd.value, otp: code.value.trim() });
+            busy(off, false);
+            if (!x.ok) { alert(box, message(x.code)); return; }
+            me.totp = false; alert(box, 'اتوقف التحقق بخطوتين.', 'success'); draw();
+          } }, icon('shield'), 'إيقاف التحقق بخطوتين');
+          wrap.replaceChildren(h('p', { class: 'alert', 'data-type': 'success', text: 'التحقق بخطوتين شغال على حسابك.' }), field('كلمة المرور', pwd), field('كود التحقق الحالي', code), h('div', {}, off));
+          return;
+        }
+        const start = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+          if (!pwd.value) { alert(box, 'اكتب كلمة المرور الحالية الأول.'); return; }
+          busy(start, true);
+          const x = await call('admin.totpSetup', { current: pwd.value });
+          busy(start, false);
+          if (!x.ok) { alert(box, message(x.code)); return; }
+          const spaced = x.secret.replace(/(.{4})/g, '$1 ').trim();
+          const verify = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+            if (!/^[0-9]{6}$/.test(code.value.trim())) { alert(box, 'اكتب كود التحقق المكوّن من 6 أرقام.'); return; }
+            busy(verify, true);
+            const y = await call('admin.totpEnable', { otp: code.value.trim() });
+            busy(verify, false);
+            if (!y.ok) { alert(box, message(y.code)); return; }
+            me.totp = true; alert(box, 'اتفعّل التحقق بخطوتين. هتحتاج الكود في كل دخول.', 'success'); draw();
+          } }, icon('check'), 'تأكيد وتفعيل');
+          wrap.replaceChildren(
+            h('p', { text: 'افتح Google Authenticator أو Microsoft Authenticator أو Authy ← إضافة حساب ← إدخال مفتاح الإعداد، واكتب المفتاح ده:' }),
+            h('div', { class: 'num', dir: 'ltr', text: spaced }),
+            h('a', { class: 'btn outline small', href: x.uri }, icon('key'), 'فتح في تطبيق المصادقة (موبايل)'),
+            field('الكود اللي ظهر في التطبيق', code), h('div', {}, verify));
+        } }, icon('key'), 'بدء التفعيل');
+        wrap.replaceChildren(h('p', { class: 'muted', text: 'بيحمي اللوحة حتى لو كلمة المرور اتسربت. بنوصي بيه للمطور والمالك.' }), field('كلمة المرور الحالية', pwd), h('div', {}, start));
+      };
+      draw();
+      return card('التحقق بخطوتين (2FA)', '', null, box, wrap);
+    })();
     setView(h('div', { class: 'grid-2' },
       card('بيانات الحساب', '', null, h('dl', { class: 'kv' }, h('dt', { text: 'الاسم' }), h('dd', { text: me.name }), h('dt', { text: 'اسم المستخدم' }), h('dd', {}, num(me.username)), h('dt', { text: 'الدور' }), h('dd', {}, h('span', { class: 'role', 'data-role': me.role, text: ROLE_LABELS[me.role] })), h('dt', { text: 'الصلاحيات' }), h('dd', { text: perms }), h('dt', { text: 'آخر دخول' }), h('dd', { text: date(me.lastLogin, true) }))),
-      card('كلمة المرور', '', null, msg, field('كلمة المرور الحالية', cur), field('كلمة المرور الجديدة', next), field('تأكيد كلمة المرور', again), h('div', {}, save))));
+      card('كلمة المرور', '10 حروف على الأقل، وفيها حروف وأرقام.', null, msg, field('كلمة المرور الحالية', cur), field('كلمة المرور الجديدة', next), field('تأكيد كلمة المرور', again), h('div', {}, save)),
+      twofa));
   }
 
   $('#logout').addEventListener('click', async e => {
