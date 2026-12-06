@@ -1,12 +1,11 @@
-(async () => {
-  await Panel.ready;
+(() => {
   const { api, h, icon, date, pill, busy, alert, message, PERM_LABELS, GROUP_LABELS, ROLE_LABELS } = Panel;
   const $ = s => document.querySelector(s);
   const token = Panel.token();
   if (!token) { location.replace('index.html'); return; }
   const view = $('#view'), dlg = $('#dlg');
   let me = null;
-  const ACTION_LABELS = { login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات', 'data.save': 'تعديل بيانات بعد المراجعة', 'data.import': 'استبدال ورقة من Excel', 'student.devices': 'إعادة ضبط بصمات طالب', 'students.devices': 'إعادة ضبط بصمات كل الطلاب', 'students.sessions': 'إنهاء جلسات كل الطلاب', 'views.grant': 'زيادة مشاهدات لطالب' };
+  const ACTION_LABELS = { login: 'تسجيل دخول', password: 'تغيير كلمة المرور', 'student.edit': 'تعديل طالب', 'student.password': 'كلمة مرور مؤقتة لطالب', 'student.logout': 'خروج طالب من أجهزته', 'student.delete': 'حذف طالب', 'stages.save': 'حفظ المراحل', 'courses.save': 'حفظ الدورات', 'settings.save': 'حفظ الإعدادات', 'staff.create': 'إنشاء حساب', 'staff.edit': 'تعديل حساب', 'staff.delete': 'حذف حساب', 'student.reject': 'رفض طالب', 'notices.save': 'حفظ الإشعارات', 'community.postSave': 'تعديل منشور في المجتمع', 'community.postDelete': 'حذف منشور من المجتمع', 'community.commentSave': 'تعديل تعليق في المجتمع', 'community.commentDelete': 'حذف تعليق من المجتمع', 'security.unblock': 'رفع حظر', 'course.create': 'إنشاء دورة', 'course.edit': 'تعديل دورة', 'course.delete': 'حذف دورة', 'courses.order': 'ترتيب الدورات', 'lecture.create': 'إنشاء محاضرة', 'lecture.edit': 'تعديل محاضرة', 'lecture.delete': 'حذف محاضرة', 'centers.save': 'حفظ السناتر', 'file.upload': 'رفع ملف', 'file.delete': 'حذف ملف', 'codes.create': 'إنشاء أكواد', 'code.enable': 'تفعيل كود', 'code.disable': 'إيقاف كود', 'events.clear': 'مسح سجل الأمان', 'audit.clear': 'مسح سجل العمليات', 'assess.create': 'إنشاء واجب أو امتحان', 'assess.edit': 'تعديل واجب أو امتحان', 'assess.delete': 'حذف واجب أو امتحان', 'result.reset': 'إعادة فتح امتحان لطالب', 'data.export': 'تحميل بيانات', 'data.save': 'تعديل بيانات بعد المراجعة', 'data.import': 'استبدال ورقة من Excel', 'student.devices': 'إعادة ضبط بصمات طالب', 'students.devices': 'إعادة ضبط بصمات كل الطلاب', 'students.sessions': 'إنهاء جلسات كل الطلاب', 'views.grant': 'زيادة مشاهدات لطالب' };
   const SECTIONS = [
     { id: 'overview', title: 'نظرة عامة', icon: 'home', perm: '', keys: ['overview'], render: overview, prefetch: () => get('overview', () => call('admin.overview')) },
     { id: 'students', title: 'الطلاب', icon: 'users', perm: 'students.view', keys: ['students'], render: students, prefetch: () => get(studentsKey(), () => call('admin.students', { q: sq.q, status: sq.status, offset: sq.offset })) },
@@ -17,6 +16,7 @@
     { id: 'centers', title: 'السناتر والمواعيد', icon: 'pin', perm: 'centers.edit', keys: ['centers'], render: () => window.PanelContent.centers(), prefetch: () => get('centers', () => call('admin.centers')) },
     { id: 'codes', title: 'الأكواد', icon: 'ticket', perm: ['codes.create', 'codes.manage'], keys: ['codes'], render: () => window.PanelCodes.codes(), prefetch: () => window.PanelCodes.prefetch() },
     { id: 'notices', title: 'الإشعارات', icon: 'bell', perm: 'notices.edit', keys: ['notices'], render: notices, prefetch: () => get('notices', () => call('admin.notices')) },
+    { id: 'community', title: 'المجتمع', icon: 'list', perm: 'community.manage', keys: ['community'], render: () => window.PanelCommunity.view(), prefetch: () => window.PanelCommunity.prefetch() },
     { id: 'contacts', title: 'أرقام التواصل', icon: 'phone', perm: 'contacts.edit', keys: ['settings'], render: contacts, prefetch: () => get('settings', () => call('admin.settings')) },
     { id: 'settings', title: 'إعدادات الموقع', icon: 'settings', perm: 'settings.edit', keys: ['settings'], render: settings, prefetch: () => get('settings', () => call('admin.settings')) },
     { id: 'staff', title: 'الحسابات والصلاحيات', icon: 'shield', perm: 'staff.manage', keys: ['staff'], render: staff, prefetch: () => get('staff', () => call('admin.staff')) },
@@ -31,7 +31,7 @@
   const WRITES = {
     'admin.studentSave': ['students', 'overview'], 'admin.studentLogout': ['overview', 'devices'], 'admin.studentDelete': ['students', 'overview', 'devices'], 'admin.deviceReset': ['overview', 'devices'], 'admin.studentsReset': ['overview', 'devices', 'health'],
     'admin.dataSave': ['data', 'students', 'overview', 'stages', 'content', 'centers', 'codes', 'notices', 'settings', 'assess', 'results', 'media', 'blocks', 'devices'], 'admin.dataImport': ['data', 'students', 'overview', 'stages', 'content', 'centers', 'codes', 'notices', 'settings', 'assess', 'results', 'media', 'blocks', 'devices'],
-    'admin.stagesSave': ['stages', 'overview', 'content', 'notices', 'centers', 'students'], 'admin.noticesSave': ['notices'],
+    'admin.stagesSave': ['stages', 'overview', 'content', 'notices', 'centers', 'students'], 'admin.noticesSave': ['notices'], 'admin.communityPostSave': ['community'], 'admin.communityPostDelete': ['community'], 'admin.communityCommentSave': ['community'], 'admin.communityCommentDelete': ['community'],
     'admin.courseSave': ['content', 'codes', 'overview', 'assess', 'media'], 'admin.courseDelete': ['content', 'codes', 'overview', 'assess', 'media'], 'admin.coursesOrder': ['content'],
     'admin.lectureSave': ['content', 'codes', 'assess', 'media'], 'admin.lectureDelete': ['content', 'codes', 'assess', 'media'],
     'admin.centersSave': ['centers', 'content', 'students'], 'admin.uploadDone': ['media', 'content', 'assess'], 'admin.fileDelete': ['media', 'content', 'assess'], 'admin.grantViews': ['media', 'content'],
@@ -54,7 +54,7 @@
   const can = p => !p || me.role === 'developer' || (Array.isArray(p) ? p.some(x => me.permissions.includes(x)) : me.permissions.includes(p));
   async function call(action, payload = {}) {
     const r = await api(action, { token, ...payload });
-    if (!r.ok && (r.code === 'session' || r.code === 'disabled')) { await Panel.clearToken(); location.replace('index.html?notice=' + r.code); }
+    if (!r.ok && (r.code === 'session' || r.code === 'disabled')) { Panel.clearToken(); location.replace('index.html?notice=' + r.code); }
     if (r.ok && WRITES[action]) drop(...WRITES[action], 'audit', 'data');
     else if (r.ok && /^admin\.(studentPassword|password|codesCreate|uploadStart)$/.test(action)) drop('audit', 'data');
     return r;
@@ -158,6 +158,7 @@
     if (can('contacts.edit')) quick.push(h('a', { class: 'btn outline', href: '#contacts' }, icon('phone'), 'أرقام التواصل'));
     if (can('system.view')) quick.push(h('a', { class: 'btn outline', href: '#system' }, icon('server'), 'كشف الخادم'));
     if (can('notices.edit')) quick.push(h('a', { class: 'btn outline', href: '#notices' }, icon('bell'), 'الإشعارات'));
+    if (can('community.manage')) quick.push(h('a', { class: 'btn outline', href: '#community' }, icon('list'), 'المجتمع'));
     if (can('staff.manage')) quick.push(h('a', { class: 'btn outline', href: '#staff' }, icon('shield'), 'الحسابات'));
     if (can('security.manage')) quick.push(h('a', { class: 'btn outline', href: '#security' }, icon('lock'), 'الحماية'));
     setView(
@@ -769,7 +770,7 @@
   $('#logout').addEventListener('click', async e => {
     busy(e.currentTarget, true);
     await api('admin.logout', { token });
-    await Panel.clearToken();
+    Panel.clearToken();
     location.replace('index.html?notice=logout');
   });
   const start = async () => {

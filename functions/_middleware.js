@@ -6,8 +6,8 @@ const HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'X-Robots-Tag': 'noindex, nofollow'
 };
-const CODE = /\.(m?js|css|json|map|txt|md|jsonc|toml)$/i;
-const INTERNAL = /^\/(functions|_headers|wrangler\.jsonc)/i;
+const CODE = /\.(m?js|css|json|map|txt|md|jsonc|toml|env|git|bak|sql|log|ini|pem|key|crt|sh)$/i;
+const INTERNAL = /^\/(\.env|\.git|\.wrangler|\.vscode|\.DS_Store|functions|_headers|wrangler\.(jsonc|toml)|package(-lock)?\.json)/i;
 const PAGE_DEST = ['document', 'iframe', 'frame', 'embed', 'object', 'fencedframe'];
 
 function isHiddenRequest(request, url) {

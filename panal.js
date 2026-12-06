@@ -10,62 +10,14 @@ const Panel = (() => {
   const KEY = 'sc-panel-token';
   const THEME = 'sc-panel-theme';
   const root = document.documentElement;
+  const session = {
+    get() { try { return sessionStorage.getItem(KEY); } catch { return null; } },
+    set(v) { try { sessionStorage.setItem(KEY, v); } catch {} },
+    del() { try { sessionStorage.removeItem(KEY); } catch {} }
+  };
   const local = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
-    del(k) { try { localStorage.removeItem(k); } catch {} }
-  };
-  const Vault = (() => {
-    const NAME = 'sc-panel-vault-1';
-    const keyUrl = k => 'https://sc.panel.invalid/' + encodeURIComponent(k);
-    async function get(k) { try { if (!('caches' in window)) return null; const c = await caches.open(NAME); const r = await c.match(keyUrl(k)); return r ? await r.text() : null; } catch { return null; } }
-    async function put(k, v) { try { if (!('caches' in window)) return; const c = await caches.open(NAME); await c.put(keyUrl(k), new Response(String(v), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })); } catch {} }
-    async function del(k) { try { if (!('caches' in window)) return; const c = await caches.open(NAME); await c.delete(keyUrl(k)); } catch {} }
-    return { get, put, del };
-  })();
-  const IDB = (() => {
-    let opened = null;
-    function open() {
-      if (opened) return opened;
-      opened = new Promise(resolve => {
-        try {
-          const req = indexedDB.open('sc-panel-db', 1);
-          req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('kv')) req.result.createObjectStore('kv'); };
-          req.onsuccess = () => { const db = req.result; db.onversionchange = () => { db.close(); opened = null; }; resolve(db); };
-          req.onerror = req.onblocked = () => { opened = null; resolve(null); };
-        } catch { opened = null; resolve(null); }
-      });
-      return opened;
-    }
-    async function run(mode, fn) {
-      const db = await open();
-      if (!db) return null;
-      return new Promise(resolve => {
-        try { const tx = db.transaction('kv', mode); const req = fn(tx.objectStore('kv')); tx.oncomplete = () => resolve(req ? req.result : null); tx.onerror = tx.onabort = () => resolve(null); } catch { resolve(null); }
-      });
-    }
-    return {
-      get: k => run('readonly', s => s.get(k)),
-      put: (k, v) => run('readwrite', s => s.put(v, k)),
-      del: k => run('readwrite', s => s.delete(k))
-    };
-  })();
-  let cachedToken = local.get(KEY) || (() => { try { const v = sessionStorage.getItem(KEY); if (v) { local.set(KEY, v); sessionStorage.removeItem(KEY); } return v; } catch { return null; } })();
-  const validTok = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
-  const ready = (async () => {
-    const [dbTok, vTok] = await Promise.all([IDB.get('token'), Vault.get('token')]);
-    const tok = [cachedToken, dbTok, vTok].find(validTok) || null;
-    if (tok) {
-      cachedToken = tok;
-      local.set(KEY, tok);
-      await Promise.all([IDB.put('token', tok), Vault.put('token', tok)]);
-    }
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
-  })();
-  const session = {
-    get() { return cachedToken || local.get(KEY); },
-    async set(v) { cachedToken = v; local.set(KEY, v); await Promise.all([IDB.put('token', v), Vault.put('token', v)]); },
-    async del() { cachedToken = null; local.del(KEY); try { sessionStorage.removeItem(KEY); } catch {} await Promise.all([IDB.del('token'), Vault.del('token')]); }
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} }
   };
   const messages = {
     network: 'تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول تاني.',
@@ -124,6 +76,7 @@ const Panel = (() => {
     'courses.edit': 'الدورات والمحاضرات',
     'centers.edit': 'السناتر والمواعيد',
     'notices.edit': 'إشعارات الطلاب',
+    'community.manage': 'إدارة المجتمع',
     'assess.edit': 'إنشاء وتعديل الواجبات والامتحانات والإجابات',
     'results.view': 'عرض الدرجات',
     'media.upload': 'رفع الفيديوهات والملفات',
@@ -230,5 +183,5 @@ const Panel = (() => {
   function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.toggle('loading', on); btn.setAttribute('aria-busy', String(on)); }
   function alert(el, text, type = 'error') { el.textContent = text || ''; el.dataset.type = type; el.hidden = !text; }
   const workerOrigin = idx => new URL(APIS[typeof idx === 'number' && idx >= 0 && idx < APIS.length ? idx : apiIdx]).origin;
-  return { ready, workerOrigin, apis: () => APIS.slice(), currentApiIndex: () => apiIdx, setApiIndex: setApiIdx, api, h, icon, date, pill, busy, alert, message: c => messages[c] || messages.server, PERM_LABELS, GROUP_LABELS, ROLE_LABELS, token: session.get, setToken: session.set, clearToken: session.del };
+  return { workerOrigin, apis: () => APIS.slice(), currentApiIndex: () => apiIdx, setApiIndex: setApiIdx, api, h, icon, date, pill, busy, alert, message: c => messages[c] || messages.server, PERM_LABELS, GROUP_LABELS, ROLE_LABELS, token: session.get, setToken: session.set, clearToken: session.del };
 })();
